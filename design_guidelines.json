@@ -1,0 +1,148 @@
+{
+  "theme_and_archetype": {
+    "domain": "Education/Religious",
+    "primary_theme": "Light",
+    "supported_themes": ["Light", "Dark"],
+    "archetype": "Archetype 1 (Organic & Earthy) with Archetype 5 (Luxury) touches",
+    "vibe": "Calm, grounded, respectful, and premium. Focuses on minimizing cognitive load for memorization while feeling modern and highly polished.",
+    "core_principles": [
+      "Respectful Focus: Deep Islamic Green paired with warm Gold accents.",
+      "Clear Hierarchy: Arabic script must be the most prominent element when present, followed by Turkish UI.",
+      "Mobile-First, Bottom-Centric: Optimized for one-handed use, using bottom sheets and tab navigation.",
+      "Tactile Surfaces: Cards should feel like high-quality matte paper in light mode, and deep shadowed slate in dark mode."
+    ]
+  },
+  "color_palette": {
+    "light": {
+      "background": "#FDFCF8",
+      "surface": "#FFFFFF",
+      "surface_secondary": "#F3F5F1",
+      "primary": "#105D26",
+      "primary_hover": "#0C4A1E",
+      "secondary": "#D4AF37",
+      "secondary_hover": "#C5A059",
+      "accent": "#F59E0B",
+      "text_primary": "#1A201B",
+      "text_secondary": "#5C6B61",
+      "border": "#E5EBE6",
+      "success": "#16A34A",
+      "error": "#DC2626",
+      "overlay": "rgba(0,0,0,0.4)"
+    },
+    "dark": {
+      "background": "#09140D",
+      "surface": "#122117",
+      "surface_secondary": "#1A2E21",
+      "primary": "#22C55E",
+      "primary_hover": "#16A34A",
+      "secondary": "#D4AF37",
+      "secondary_hover": "#FCD34D",
+      "accent": "#FBBF24",
+      "text_primary": "#F4F7F5",
+      "text_secondary": "#A3B3A8",
+      "border": "#243B2A",
+      "success": "#4ADE80",
+      "error": "#EF4444",
+      "overlay": "rgba(0,0,0,0.6)"
+    }
+  },
+  "typography": {
+    "turkish_family": {
+      "headings": "Manrope, sans-serif",
+      "body": "Inter, sans-serif (only for dense data/stats, otherwise Manrope)"
+    },
+    "arabic_family": {
+      "primary": "Amiri, Noto Naskh Arabic, or system Arabic (must support Uthmani script cleanly)"
+    },
+    "sizes": {
+      "hero_arabic": "clamp(2rem, 8vw, 3.5rem)",
+      "h1": "1.875rem",
+      "h2": "1.5rem",
+      "h3": "1.25rem",
+      "body_large": "1.125rem",
+      "body": "1rem",
+      "small": "0.875rem",
+      "tiny": "0.75rem"
+    },
+    "weights": {
+      "light": 300,
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600,
+      "bold": 700
+    },
+    "rules": {
+      "arabic_text": "Must ALWAYS be aligned right (RTL), line-height of at least 1.8 for readability, and 30-40% larger than Latin text equivalent. No italicization.",
+      "headings": "Tight tracking (-0.02em), no centering unless single word or hero.",
+      "labels": "Uppercase, tiny, wide spacing (0.05em)."
+    }
+  },
+  "spacing_and_layout": {
+    "container_padding": "1.5rem (p-6 in Tailwind)",
+    "card_padding": "1.25rem (p-5 in Tailwind)",
+    "item_gap_large": "1.5rem (gap-6)",
+    "item_gap_small": "0.75rem (gap-3)",
+    "border_radius": {
+      "small": "0.375rem (rounded-md)",
+      "medium": "0.75rem (rounded-xl)",
+      "large": "1rem (rounded-2xl)",
+      "full": "9999px (rounded-full)"
+    },
+    "home_grid_strategy": {
+      "type": "Bento Grid",
+      "description": "The 9 quiz modes must be displayed in an asymmetrical bento grid to reduce monotony. E.g., 'Exam Mode' takes full width (col-span-2), standard modes take half width (col-span-1). Use solid background colors with geometric pattern watermarks for primary modes."
+    }
+  },
+  "components": {
+    "cards": {
+      "style": "Neumorphic-lite / Tactile. Flat background matching parent surface, 1px subtle border, very soft ambient shadow. Active state has gold border stroke.",
+      "shadow_light": "0 4px 20px rgba(0,0,0,0.03)",
+      "shadow_dark": "0 4px 20px rgba(0,0,0,0.2)"
+    },
+    "buttons": {
+      "primary": "Solid #105D26 (Light) or #22C55E (Dark) background, white/black text, fully rounded (rounded-full) for organic feel. Minimum height 48px for mobile touch target.",
+      "secondary": "Outline button. Border #D4AF37, Text #D4AF37. Transparent background.",
+      "quiz_option": "Large surface cards. When selected, border turns Gold/Green with a subtle checkmark icon. Minimum height 64px."
+    },
+    "bottom_nav": {
+      "style": "Glassmorphism for floating effect, or solid with top border. Must contain Home, Stats, Mistakes, Settings."
+    },
+    "progress_bars": {
+      "style": "Track background: #E5EBE6 (Light), Fill: #105D26 or #D4AF37. Height: 8px, fully rounded."
+    },
+    "charts": {
+      "type": "Native bar chart for simple statistics (Recharts if web).",
+      "colors": "Bars colored in Primary Green, highest streak in Gold."
+    }
+  },
+  "icons": {
+    "library": "lucide-react",
+    "style": "Stroke width 1.5, clean, rounded. Use Gold/Green for active states."
+  },
+  "animations": {
+    "transitions": "All state changes (hover, active, focus) must have 200ms ease-in-out transition.",
+    "page_load": "Fade up with slight Y-axis translation (framer-motion or native reanimated).",
+    "quiz_feedback": "Correct answers trigger subtle scale up and green highlight; incorrect triggers gentle horizontal shake and red highlight."
+  },
+  "images_and_patterns": {
+    "hero_backgrounds": [
+      {
+        "url": "https://images.unsplash.com/photo-1719194981461-fa0ec450999e?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzB8MHwxfHNlYXJjaHwzfHxpc2xhbWljJTIwZ2VvbWV0cmljJTIwcGF0dGVybiUyMHN1YnRsZXxlbnwwfHx8fDE3ODEyODQ1MjF8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Subtle white geometric pattern, perfect as a watermark overlay with 5-10% opacity for Light Mode cards or hero headers.",
+        "category": "background_pattern"
+      },
+      {
+        "url": "https://images.pexels.com/photos/34256958/pexels-photo-34256958.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Intricate gold and green geometric pattern, excellent for 'Exam Mode' highlight card or premium dark mode elements.",
+        "category": "highlight_pattern"
+      }
+    ]
+  },
+  "instructions_to_main_agent": {
+    "mobile_first_rules": "This is a mobile app (React Native/Expo). Use React Native primitives (View, Text, TouchableOpacity) or if mapping to React Web, strictly use mobile dimensions (max-width 480px, bottom nav, flex-col layouts).",
+    "touch_targets": "All clickable elements MUST be at least 48x48px.",
+    "arabic_rendering": "Crucial: Arabic text must have explicit RTL directionality. Use standard highly readable Arabic fonts. Do not mix Latin/Arabic in the same Text node if it breaks rendering.",
+    "testing_attributes": "All interactive elements, quiz options, and navigation must include 'data-testid' (e.g., 'data-testid=\"quiz-option-1\"').",
+    "bento_grid_execution": "Do not render a boring 3x3 grid for the 9 modes. Use varying heights, spans, and pattern overlays to create visual hierarchy (e.g., Ayet Devam Ettirme is highly used, make it larger)."
+  }
+}
