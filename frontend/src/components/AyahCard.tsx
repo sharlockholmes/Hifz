@@ -10,12 +10,26 @@ interface AyahCardProps {
   fontScale?: number;
 }
 
+/**
+ * Mushaf-style ayah display.
+ *
+ * Typography rules — tuned for small mobile screens where harakat
+ * (fatha/kasra/damma/shadda/madd/sukun/dagger-alif) tend to collide:
+ *
+ *  • Scheherazade New (SIL) — generous diacritic metrics by design.
+ *  • Font size scales with the user's Settings preference but starts large
+ *    (36px) so the marks are unambiguous even on a 360px-wide screen.
+ *  • Line height = 2.4 × font size — generous vertical breathing room so
+ *    shadda+fatha stacks never touch the line above.
+ *  • letterSpacing stays at 0 — Arabic ligatures break with positive values.
+ *  • Extra top/bottom padding so high marks (shadda+madda) don't clip the
+ *    card's rounded border on rare wraps.
+ *  • includeFontPadding:false — kills the Android extra leading that causes
+ *    visible gaps inside an otherwise tightly-styled text container.
+ */
 export function AyahCard({ arabic, caption, testID, fontScale = 1 }: AyahCardProps) {
   const { colors } = useTheme();
-  // Sized for Mushaf-style readability. Amiri Quran is a relatively compact
-  // glyph, so we run a touch larger than a typical UI font and use 2× line
-  // height so harakat (fatha/kasra/damma/shadda/madd/sukun) breathe.
-  const size = 32 * fontScale;
+  const size = Math.round(36 * fontScale);
   return (
     <View
       testID={testID}
@@ -32,15 +46,15 @@ export function AyahCard({ arabic, caption, testID, fontScale = 1 }: AyahCardPro
         <Text style={[styles.caption, { color: colors.textSecondary }]}>{caption}</Text>
       ) : null}
       <Text
+        allowFontScaling={false}
         style={[
           styles.arabic,
           {
             color: colors.textPrimary,
             fontSize: size,
-            lineHeight: size * 2,
+            lineHeight: Math.round(size * 2.4),
           },
         ]}
-        // Keep ligatures intact — never break with letterSpacing > 0.
       >
         {arabic}
       </Text>
@@ -50,20 +64,20 @@ export function AyahCard({ arabic, caption, testID, fontScale = 1 }: AyahCardPro
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
-    paddingTop: 18,
-    paddingBottom: 22,
-    paddingHorizontal: 22,
-    paddingLeft: 26,
+    paddingTop: 22,
+    paddingBottom: 28,
+    paddingHorizontal: 24,
+    paddingLeft: 28,
     position: "relative",
     overflow: "hidden",
   },
   accent: {
     position: "absolute",
     left: 0,
-    top: 16,
-    bottom: 16,
+    top: 18,
+    bottom: 18,
     width: 4,
     borderRadius: 2,
   },
@@ -71,17 +85,14 @@ const styles = StyleSheet.create({
     fontFamily: QURAN_FONT,
     textAlign: "center",
     writingDirection: "rtl",
-    // Larger letter spacing breaks Arabic ligatures; keep at 0.
     letterSpacing: 0,
-    // Padding above the first line so the high diacritics (shadda, madd,
-    // dagger-alif) don't get clipped by the caption / card top.
-    paddingTop: 6,
-    paddingBottom: 4,
+    paddingTop: 8,
+    paddingBottom: 6,
     includeFontPadding: false,
   },
   caption: {
     fontSize: 11,
-    marginBottom: 14,
+    marginBottom: 18,
     letterSpacing: 1.4,
     textTransform: "uppercase",
     textAlign: "center",

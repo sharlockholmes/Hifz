@@ -119,12 +119,13 @@ const styles = StyleSheet.create({
   arabic: {
     flex: 1,
     fontFamily: QURAN_FONT,
-    fontSize: 24,
-    lineHeight: 44,
+    fontSize: 26,
+    lineHeight: 56,
     textAlign: "right",
     writingDirection: "rtl",
-    paddingTop: 4,
-    paddingBottom: 2,
+    letterSpacing: 0,
+    paddingTop: 6,
+    paddingBottom: 4,
     includeFontPadding: false,
   },
   icon: {
