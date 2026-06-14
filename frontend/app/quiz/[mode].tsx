@@ -252,7 +252,10 @@ export default function QuizScreen() {
             fullWidth
             icon={<Ionicons name="refresh" size={18} color={colors.textOnPrimary} />}
             onPress={() => {
-              router.replace(`/quiz/${isMistakes ? "mistakes-only" : quizMode}`);
+              router.replace({
+                pathname: "/quiz/[mode]",
+                params: { mode: isMistakes ? "mistakes-only" : quizMode },
+              });
             }}
           />
           <View style={{ height: 10 }} />

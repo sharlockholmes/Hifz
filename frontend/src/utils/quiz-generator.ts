@@ -352,6 +352,8 @@ export function generateQuestion(mode: QuizMode, difficulty: Difficulty = "mediu
  * Generate a quiz of `count` questions for `mode`.
  * Avoids repeating questions whose keys are in `avoidKeys` (recent history),
  * and also avoids duplicates within the same session.
+ * If the mode has fewer unique questions than `count`, returns the maximum
+ * unique set possible — never loops forever.
  */
 export function generateQuiz(
   mode: QuizMode,
@@ -362,22 +364,33 @@ export function generateQuiz(
   const out: Question[] = [];
   const localSeen = new Set<string>();
   const avoidSet = new Set(avoidKeys);
-  // Hard safety so we don't loop forever on a tiny dataset
-  const maxAttempts = count * 12;
+  const maxAttempts = count * 20;
   let attempts = 0;
+  let consecutiveDupes = 0;
+  const DUPE_LIMIT = count * 6; // bail once we hit a dead pool
 
-  while (out.length < count && attempts < maxAttempts) {
+  while (out.length < count && attempts < maxAttempts && consecutiveDupes < DUPE_LIMIT) {
     attempts += 1;
     const q = generateQuestion(mode, difficulty);
     const key = questionKey(q);
-    if (localSeen.has(key)) continue;
-    if (avoidSet.has(key) && attempts < maxAttempts - count) continue;
+    if (localSeen.has(key)) {
+      consecutiveDupes += 1;
+      continue;
+    }
+    if (avoidSet.has(key) && attempts < maxAttempts - count) {
+      // Recent — skip if we still have budget. Don't count as dead pool.
+      continue;
+    }
+    consecutiveDupes = 0;
     localSeen.add(key);
     out.push(q);
   }
 
-  // If we couldn't fill (very small dataset), top up ignoring avoidSet
-  while (out.length < count) {
+  // If we still don't have enough but did exit cleanly, do a final pass
+  // that IGNORES the avoid set (cap by attempts so we still can't loop).
+  let extraAttempts = 0;
+  while (out.length < count && extraAttempts < count * 6) {
+    extraAttempts += 1;
     const q = generateQuestion(mode, difficulty);
     const key = questionKey(q);
     if (localSeen.has(key)) continue;
@@ -407,19 +420,30 @@ export function generateExam(
   const out: Question[] = [];
   const localSeen = new Set<string>();
   const avoidSet = new Set(avoidKeys);
-  const maxAttempts = count * 12;
+  const maxAttempts = count * 20;
   let attempts = 0;
-  while (out.length < count && attempts < maxAttempts) {
+  let consecutiveDupes = 0;
+  const DUPE_LIMIT = count * 6;
+  while (out.length < count && attempts < maxAttempts && consecutiveDupes < DUPE_LIMIT) {
     attempts += 1;
     const q = generateQuestion(rand(weighted), difficulty);
     const key = questionKey(q);
-    if (localSeen.has(key)) continue;
+    if (localSeen.has(key)) {
+      consecutiveDupes += 1;
+      continue;
+    }
     if (avoidSet.has(key) && attempts < maxAttempts - count) continue;
+    consecutiveDupes = 0;
     localSeen.add(key);
     out.push(q);
   }
-  while (out.length < count) {
+  let extraAttempts = 0;
+  while (out.length < count && extraAttempts < count * 6) {
+    extraAttempts += 1;
     const q = generateQuestion(rand(weighted), difficulty);
+    const key = questionKey(q);
+    if (localSeen.has(key)) continue;
+    localSeen.add(key);
     out.push(q);
   }
   return out;

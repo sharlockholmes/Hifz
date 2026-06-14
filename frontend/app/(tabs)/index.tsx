@@ -157,9 +157,12 @@ export default function Home() {
             disabled={!inProgress}
             onPress={() => {
               if (inProgress) {
-                router.push(
-                  `/quiz/${inProgress.isMistakesOnly ? "mistakes-only" : inProgress.mode}`,
-                );
+                router.push({
+                  pathname: "/quiz/[mode]",
+                  params: {
+                    mode: inProgress.isMistakesOnly ? "mistakes-only" : inProgress.mode,
+                  },
+                });
               }
             }}
             style={[
@@ -247,7 +250,9 @@ export default function Home() {
                 key={m.key}
                 testID={`mode-card-${m.key}`}
                 activeOpacity={0.88}
-                onPress={() => router.push(`/quiz/${m.key}`)}
+                onPress={() => {
+                  router.push({ pathname: "/quiz/[mode]", params: { mode: m.key } });
+                }}
                 style={[
                   styles.modeCard,
                   {
