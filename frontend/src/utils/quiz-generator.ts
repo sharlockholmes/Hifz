@@ -1,4 +1,4 @@
-import { AYAHS, Ayah, SURAHS, SIMILAR_AYAH_IDS } from "@/src/data/ayahs";
+import { AYAHS, Ayah, SURAHS } from "@/src/data/ayahs";
 import { Difficulty, Question, QuizMode } from "@/src/types";
 
 function rand<T>(arr: T[]): T {
@@ -35,31 +35,32 @@ function findAyah(id: string): Ayah | undefined {
   return AYAHS.find((a) => a.id === id);
 }
 
-function pickAyahByMode(mode: QuizMode): Ayah {
-  if (mode === "previous") {
-    const candidates = AYAHS.filter((a) => a.ayahNumber > 1);
-    return rand(candidates);
+// Page → ayahs map (deterministic ordering)
+function ayahsByPage(): Map<number, Ayah[]> {
+  const m = new Map<number, Ayah[]>();
+  for (const a of AYAHS) {
+    if (!m.has(a.page)) m.set(a.page, []);
+    m.get(a.page)!.push(a);
   }
-  if (mode === "next") {
-    const candidates = AYAHS.filter((a) => {
-      const nextId = `${a.surahNumber}:${a.ayahNumber + 1}`;
-      return AYAHS.some((x) => x.id === nextId);
-    });
-    return rand(candidates);
+  for (const [k, list] of m.entries()) {
+    list.sort((x, y) =>
+      x.surahNumber === y.surahNumber ? x.ayahNumber - y.ayahNumber : x.surahNumber - y.surahNumber,
+    );
+    m.set(k, list);
   }
-  if (mode === "continue") {
-    // need full ayah text but show partial
-    return rand(AYAHS.filter((a) => a.arabic.split(" ").length >= 2));
-  }
-  if (mode === "similar") {
-    const pair = rand(SIMILAR_AYAH_IDS.filter((p) => p.every((id) => findAyah(id))));
-    if (pair) {
-      const a = findAyah(pair[0]);
-      if (a) return a;
-    }
-    return rand(AYAHS);
-  }
-  return rand(AYAHS);
+  return m;
+}
+
+const PAGES_INDEX = ayahsByPage();
+
+function firstAyahOfPage(page: number): Ayah | undefined {
+  const list = PAGES_INDEX.get(page);
+  return list?.[0];
+}
+
+function lastAyahOfPage(page: number): Ayah | undefined {
+  const list = PAGES_INDEX.get(page);
+  return list?.[list.length - 1];
 }
 
 function splitArabicPrompt(ayah: Ayah): { shown: string; hidden: string } {
@@ -74,176 +75,352 @@ function splitArabicPrompt(ayah: Ayah): { shown: string; hidden: string } {
   };
 }
 
-export function generateQuestion(mode: QuizMode, difficulty: Difficulty = "medium"): Question {
-  const ayah = pickAyahByMode(mode);
+// ---- Question key for deduplication / recent tracking ----
+export function questionKey(q: Question): string {
+  return `${q.mode}:${q.ayahId}${q.ayahIdSecondary ? `+${q.ayahIdSecondary}` : ""}:${q.options[q.correctIndex]}`;
+}
 
-  if (mode === "continue") {
-    const { shown, hidden } = splitArabicPrompt(ayah);
-    const distractorPool = AYAHS.filter((x) => x.id !== ayah.id).map((x) => {
-      const parts = x.arabic.split(" ");
-      return parts.slice(Math.max(1, Math.floor(parts.length / 2))).join(" ");
-    });
-    const distractors = pickDistractors(distractorPool, hidden, difficulty === "hard" ? 3 : 3);
-    const { options, correctIndex } = buildOptions(hidden, distractors, (v) => v);
-    return {
-      id: uid(),
-      mode,
-      ayahId: ayah.id,
-      prompt: "Ayetin devamı hangisidir?",
-      arabicPrompt: shown,
-      options,
-      correctIndex,
-      explanation: `${ayah.surahName} Suresi, ${ayah.ayahNumber}. ayet`,
-      difficulty,
-    };
-  }
-
-  if (mode === "previous") {
-    const prevId = `${ayah.surahNumber}:${ayah.ayahNumber - 1}`;
-    const previous = findAyah(prevId);
-    if (!previous) return generateQuestion(mode, difficulty);
-    const distractors = pickDistractors(
-      AYAHS.filter((x) => x.id !== previous.id),
-      previous,
-      3,
-      (a, b) => a.id === b.id,
-    );
-    const { options, correctIndex } = buildOptions(previous, distractors, (v) => v.arabic);
-    return {
-      id: uid(),
-      mode,
-      ayahId: ayah.id,
-      prompt: "Bu ayetin önceki ayeti hangisidir?",
-      arabicPrompt: ayah.arabic,
-      options,
-      correctIndex,
-      explanation: `${ayah.surahName} ${ayah.ayahNumber - 1}. ayet`,
-      difficulty,
-    };
-  }
-
-  if (mode === "next") {
-    const nextId = `${ayah.surahNumber}:${ayah.ayahNumber + 1}`;
-    const nextA = findAyah(nextId);
-    if (!nextA) return generateQuestion(mode, difficulty);
-    const distractors = pickDistractors(
-      AYAHS.filter((x) => x.id !== nextA.id),
-      nextA,
-      3,
-      (a, b) => a.id === b.id,
-    );
-    const { options, correctIndex } = buildOptions(nextA, distractors, (v) => v.arabic);
-    return {
-      id: uid(),
-      mode,
-      ayahId: ayah.id,
-      prompt: "Bu ayetin sonraki ayeti hangisidir?",
-      arabicPrompt: ayah.arabic,
-      options,
-      correctIndex,
-      explanation: `${ayah.surahName} ${ayah.ayahNumber + 1}. ayet`,
-      difficulty,
-    };
-  }
-
-  if (mode === "surah") {
-    const correct = SURAHS.find((s) => s.number === ayah.surahNumber)!;
-    const distractors = pickDistractors(SURAHS, correct, 3, (a, b) => a.number === b.number);
-    const { options, correctIndex } = buildOptions(correct, distractors, (v) => `${v.name} (${v.nameArabic})`);
-    return {
-      id: uid(),
-      mode,
-      ayahId: ayah.id,
-      prompt: "Bu ayet hangi sureden?",
-      arabicPrompt: ayah.arabic,
-      options,
-      correctIndex,
-      explanation: `${ayah.surahName} Suresi, ${ayah.ayahNumber}. ayet`,
-      difficulty,
-    };
-  }
-
-  if (mode === "juz") {
-    const correct = ayah.juz;
-    const allJuz = Array.from({ length: 30 }, (_, i) => i + 1);
-    const distractors = pickDistractors(allJuz, correct, 3);
-    const { options, correctIndex } = buildOptions(correct, distractors, (v) => `${v}. Cüz`);
-    return {
-      id: uid(),
-      mode,
-      ayahId: ayah.id,
-      prompt: "Bu ayet hangi cüzde?",
-      arabicPrompt: ayah.arabic,
-      options,
-      correctIndex,
-      explanation: `${ayah.juz}. Cüz - ${ayah.surahName} ${ayah.ayahNumber}`,
-      difficulty,
-    };
-  }
-
-  if (mode === "page") {
-    const correct = ayah.page;
-    const offsets = difficulty === "easy" ? [-20, -10, 10, 20] : difficulty === "hard" ? [-2, -1, 1, 2] : [-5, -3, 3, 5];
-    const distractorVals = offsets.map((o) => correct + o).filter((v) => v > 0 && v < 605);
-    const distractors = pickDistractors(distractorVals, correct, 3);
-    const { options, correctIndex } = buildOptions(correct, distractors, (v) => `Sayfa ${v}`);
-    return {
-      id: uid(),
-      mode,
-      ayahId: ayah.id,
-      prompt: "Bu ayet hangi sayfada?",
-      arabicPrompt: ayah.arabic,
-      options,
-      correctIndex,
-      explanation: `Sayfa ${ayah.page} - ${ayah.surahName} ${ayah.ayahNumber}`,
-      difficulty,
-    };
-  }
-
-  // similar
-  const pair = SIMILAR_AYAH_IDS.find((p) => p.includes(ayah.id) && p.every((id) => findAyah(id)));
-  const otherAyah =
-    pair && pair.find((id) => id !== ayah.id)
-      ? findAyah(pair.find((id) => id !== ayah.id)!)
-      : undefined;
-  const distractorPool = AYAHS.filter((x) => x.id !== ayah.id && x.surahNumber !== ayah.surahNumber);
-  const distractors: Ayah[] = otherAyah
-    ? [otherAyah, ...pickDistractors(distractorPool, ayah, 2, (a, b) => a.id === b.id)]
-    : pickDistractors(distractorPool, ayah, 3, (a, b) => a.id === b.id);
-  const { options, correctIndex } = buildOptions(ayah, distractors, (v) => `${v.surahName} ${v.ayahNumber}`);
+// ---- Individual mode generators ----
+function genContinue(difficulty: Difficulty): Question {
+  const ayah = rand(AYAHS.filter((a) => a.arabic.split(" ").length >= 2));
+  const { shown, hidden } = splitArabicPrompt(ayah);
+  const distractorPool = AYAHS.filter((x) => x.id !== ayah.id).map((x) => {
+    const parts = x.arabic.split(" ");
+    return parts.slice(Math.max(1, Math.floor(parts.length / 2))).join(" ");
+  });
+  const distractors = pickDistractors(distractorPool, hidden, 3);
+  const { options, correctIndex } = buildOptions(hidden, distractors, (v) => v);
   return {
     id: uid(),
-    mode,
+    mode: "continue",
     ayahId: ayah.id,
-    prompt: "Bu ayet hangisidir? (Benzer ayetlere dikkat)",
-    arabicPrompt: ayah.arabic,
+    prompt: "Ayetin devamı hangisidir?",
+    arabicPrompt: shown,
+    promptCaption: "DEVAM ETTİRİLECEK BÖLÜM",
     options,
     correctIndex,
-    explanation: `${ayah.surahName} ${ayah.ayahNumber}`,
+    explanation: `${ayah.surahName} Suresi, ${ayah.ayahNumber}. ayet`,
     difficulty,
   };
 }
 
-export function generateQuiz(mode: QuizMode, count: number, difficulty: Difficulty = "medium"): Question[] {
-  const out: Question[] = [];
-  const seen = new Set<string>();
-  let safety = count * 4;
-  while (out.length < count && safety-- > 0) {
-    const q = generateQuestion(mode, difficulty);
-    const key = `${q.mode}:${q.ayahId}:${q.correctIndex}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      out.push(q);
+function genPrevious(difficulty: Difficulty): Question | null {
+  const candidates = AYAHS.filter((a) => findAyah(`${a.surahNumber}:${a.ayahNumber - 1}`));
+  if (candidates.length === 0) return null;
+  const ayah = rand(candidates);
+  const previous = findAyah(`${ayah.surahNumber}:${ayah.ayahNumber - 1}`)!;
+  const distractors = pickDistractors(
+    AYAHS.filter((x) => x.id !== previous.id),
+    previous,
+    3,
+    (a, b) => a.id === b.id,
+  );
+  const { options, correctIndex } = buildOptions(previous, distractors, (v) => v.arabic);
+  return {
+    id: uid(),
+    mode: "previous",
+    ayahId: ayah.id,
+    prompt: "Bu ayetin önceki ayeti hangisidir?",
+    arabicPrompt: ayah.arabic,
+    promptCaption: "VERİLEN AYET",
+    options,
+    correctIndex,
+    explanation: `${ayah.surahName} ${ayah.ayahNumber - 1}. ayet`,
+    difficulty,
+  };
+}
+
+function genNext(difficulty: Difficulty): Question | null {
+  const candidates = AYAHS.filter((a) => findAyah(`${a.surahNumber}:${a.ayahNumber + 1}`));
+  if (candidates.length === 0) return null;
+  const ayah = rand(candidates);
+  const next = findAyah(`${ayah.surahNumber}:${ayah.ayahNumber + 1}`)!;
+  const distractors = pickDistractors(
+    AYAHS.filter((x) => x.id !== next.id),
+    next,
+    3,
+    (a, b) => a.id === b.id,
+  );
+  const { options, correctIndex } = buildOptions(next, distractors, (v) => v.arabic);
+  return {
+    id: uid(),
+    mode: "next",
+    ayahId: ayah.id,
+    prompt: "Bu ayetin sonraki ayeti hangisidir?",
+    arabicPrompt: ayah.arabic,
+    promptCaption: "VERİLEN AYET",
+    options,
+    correctIndex,
+    explanation: `${ayah.surahName} ${ayah.ayahNumber + 1}. ayet`,
+    difficulty,
+  };
+}
+
+function genSurah(difficulty: Difficulty): Question {
+  const ayah = rand(AYAHS);
+  const correct = SURAHS.find((s) => s.number === ayah.surahNumber)!;
+  const distractors = pickDistractors(SURAHS, correct, 3, (a, b) => a.number === b.number);
+  // Surah name only — NO verse counts, NO Arabic in parentheses (per user request)
+  const { options, correctIndex } = buildOptions(correct, distractors, (v) => v.name);
+  return {
+    id: uid(),
+    mode: "surah",
+    ayahId: ayah.id,
+    prompt: "Bu ayet hangi sureden?",
+    arabicPrompt: ayah.arabic,
+    promptCaption: "AYET METNİ",
+    options,
+    correctIndex,
+    explanation: `${ayah.surahName} Suresi, ${ayah.ayahNumber}. ayet`,
+    difficulty,
+  };
+}
+
+function genJuz(difficulty: Difficulty): Question {
+  const ayah = rand(AYAHS);
+  const correct = ayah.juz;
+  const allJuz = Array.from({ length: 30 }, (_, i) => i + 1);
+  const distractors = pickDistractors(allJuz, correct, 3);
+  const { options, correctIndex } = buildOptions(correct, distractors, (v) => `${v}. Cüz`);
+  return {
+    id: uid(),
+    mode: "juz",
+    ayahId: ayah.id,
+    prompt: "Bu ayet hangi cüzde?",
+    arabicPrompt: ayah.arabic,
+    promptCaption: "AYET METNİ",
+    options,
+    correctIndex,
+    explanation: `${ayah.juz}. Cüz - ${ayah.surahName} ${ayah.ayahNumber}`,
+    difficulty,
+  };
+}
+
+function genPageStart(difficulty: Difficulty): Question | null {
+  const pages = Array.from(PAGES_INDEX.keys());
+  if (pages.length < 4) return null;
+  const page = rand(pages);
+  const correct = firstAyahOfPage(page)!;
+  // Distractors: first ayahs of OTHER pages so the question stays sharp
+  const otherFirsts = pages
+    .filter((p) => p !== page)
+    .map((p) => firstAyahOfPage(p)!)
+    .filter(Boolean);
+  const distractors = pickDistractors(otherFirsts, correct, 3, (a, b) => a.id === b.id);
+  // If we still don't have 3 distractors, fill from general ayahs
+  while (distractors.length < 3) {
+    const extra = pickDistractors(
+      AYAHS,
+      correct,
+      3 - distractors.length,
+      (a, b) => a.id === b.id || distractors.some((d) => d.id === a.id),
+    );
+    distractors.push(...extra);
+  }
+  const { options, correctIndex } = buildOptions(correct, distractors.slice(0, 3), (v) => v.arabic);
+  return {
+    id: uid(),
+    mode: "page_start",
+    ayahId: correct.id,
+    prompt: `${page}. sayfanın başlangıç ayeti hangisidir?`,
+    promptCaption: `SAYFA ${page}`,
+    options,
+    correctIndex,
+    explanation: `Sayfa ${page} başı: ${correct.surahName} ${correct.ayahNumber}`,
+    difficulty,
+  };
+}
+
+function genPageEnd(difficulty: Difficulty): Question | null {
+  const pages = Array.from(PAGES_INDEX.keys());
+  if (pages.length < 4) return null;
+  const page = rand(pages);
+  const correct = lastAyahOfPage(page)!;
+  const otherLasts = pages
+    .filter((p) => p !== page)
+    .map((p) => lastAyahOfPage(p)!)
+    .filter(Boolean);
+  const distractors = pickDistractors(otherLasts, correct, 3, (a, b) => a.id === b.id);
+  while (distractors.length < 3) {
+    const extra = pickDistractors(
+      AYAHS,
+      correct,
+      3 - distractors.length,
+      (a, b) => a.id === b.id || distractors.some((d) => d.id === a.id),
+    );
+    distractors.push(...extra);
+  }
+  const { options, correctIndex } = buildOptions(correct, distractors.slice(0, 3), (v) => v.arabic);
+  return {
+    id: uid(),
+    mode: "page_end",
+    ayahId: correct.id,
+    prompt: `${page}. sayfanın bitiş ayeti hangisidir?`,
+    promptCaption: `SAYFA ${page}`,
+    options,
+    correctIndex,
+    explanation: `Sayfa ${page} sonu: ${correct.surahName} ${correct.ayahNumber}`,
+    difficulty,
+  };
+}
+
+function surahNameOf(ayah: Ayah): string {
+  return ayah.surahName;
+}
+
+function genSimilar(difficulty: Difficulty): Question | null {
+  // Pick two distinct ayahs from DIFFERENT surahs so the answer pair is meaningful.
+  const surahsWithAyahs = Array.from(new Set(AYAHS.map((a) => a.surahNumber)));
+  if (surahsWithAyahs.length < 4) return null;
+  const [sA, sB] = shuffle(surahsWithAyahs).slice(0, 2);
+  const ayahA = rand(AYAHS.filter((a) => a.surahNumber === sA));
+  const ayahB = rand(AYAHS.filter((a) => a.surahNumber === sB));
+
+  const correctPair: [string, string] = [surahNameOf(ayahA), surahNameOf(ayahB)];
+  const pairKey = correctPair.join("|");
+
+  // Random wrong pairs from other surahs
+  const wrongPairs = new Set<string>();
+  let safety = 30;
+  while (wrongPairs.size < 3 && safety-- > 0) {
+    const [a, b] = shuffle(surahsWithAyahs).slice(0, 2);
+    const aN = SURAHS.find((s) => s.number === a)?.name;
+    const bN = SURAHS.find((s) => s.number === b)?.name;
+    if (!aN || !bN) continue;
+    const key = `${aN}|${bN}`;
+    if (key !== pairKey && !wrongPairs.has(key) && !wrongPairs.has(`${bN}|${aN}`)) {
+      wrongPairs.add(key);
     }
   }
+  const distractors = Array.from(wrongPairs).map((k) => k.split("|") as [string, string]);
+  const { options, correctIndex } = buildOptions(
+    correctPair,
+    distractors,
+    (v) => `${v[0]} — ${v[1]}`,
+  );
+
+  return {
+    id: uid(),
+    mode: "similar",
+    ayahId: ayahA.id,
+    ayahIdSecondary: ayahB.id,
+    prompt: "Bu iki ayet hangi surelerdendir?",
+    arabicPrompt: ayahA.arabic,
+    arabicPromptSecondary: ayahB.arabic,
+    promptCaption: "İKİ AYET — SİRAYLA",
+    options,
+    correctIndex,
+    explanation: `${ayahA.surahName} ${ayahA.ayahNumber} & ${ayahB.surahName} ${ayahB.ayahNumber}`,
+    difficulty,
+  };
+}
+
+// ---- Public API ----
+export function generateQuestion(mode: QuizMode, difficulty: Difficulty = "medium"): Question {
+  let q: Question | null = null;
+  switch (mode) {
+    case "continue":
+      q = genContinue(difficulty);
+      break;
+    case "previous":
+      q = genPrevious(difficulty);
+      break;
+    case "next":
+      q = genNext(difficulty);
+      break;
+    case "surah":
+      q = genSurah(difficulty);
+      break;
+    case "juz":
+      q = genJuz(difficulty);
+      break;
+    case "page_start":
+      q = genPageStart(difficulty);
+      break;
+    case "page_end":
+      q = genPageEnd(difficulty);
+      break;
+    case "similar":
+      q = genSimilar(difficulty);
+      break;
+  }
+  // Fall back to "continue" if a mode failed (very unlikely with our dataset)
+  return q ?? genContinue(difficulty);
+}
+
+/**
+ * Generate a quiz of `count` questions for `mode`.
+ * Avoids repeating questions whose keys are in `avoidKeys` (recent history),
+ * and also avoids duplicates within the same session.
+ */
+export function generateQuiz(
+  mode: QuizMode,
+  count: number,
+  difficulty: Difficulty = "medium",
+  avoidKeys: string[] = [],
+): Question[] {
+  const out: Question[] = [];
+  const localSeen = new Set<string>();
+  const avoidSet = new Set(avoidKeys);
+  // Hard safety so we don't loop forever on a tiny dataset
+  const maxAttempts = count * 12;
+  let attempts = 0;
+
+  while (out.length < count && attempts < maxAttempts) {
+    attempts += 1;
+    const q = generateQuestion(mode, difficulty);
+    const key = questionKey(q);
+    if (localSeen.has(key)) continue;
+    if (avoidSet.has(key) && attempts < maxAttempts - count) continue;
+    localSeen.add(key);
+    out.push(q);
+  }
+
+  // If we couldn't fill (very small dataset), top up ignoring avoidSet
+  while (out.length < count) {
+    const q = generateQuestion(mode, difficulty);
+    const key = questionKey(q);
+    if (localSeen.has(key)) continue;
+    localSeen.add(key);
+    out.push(q);
+  }
+
   return out;
 }
 
-export function generateExam(count: number, difficulty: Difficulty = "medium"): Question[] {
-  const modes: QuizMode[] = ["continue", "previous", "next", "surah", "juz", "page", "similar"];
+export function generateExam(
+  count: number,
+  difficulty: Difficulty = "medium",
+  avoidKeys: string[] = [],
+): Question[] {
+  // Weighted to favour priority modes (Sayfa Başı, Sayfa Sonu, Sure, Cüz).
+  const weighted: QuizMode[] = [
+    "page_start", "page_start",
+    "page_end", "page_end",
+    "surah", "surah",
+    "juz", "juz",
+    "continue",
+    "previous",
+    "next",
+    "similar",
+  ];
   const out: Question[] = [];
-  for (let i = 0; i < count; i++) {
-    out.push(generateQuestion(rand(modes), difficulty));
+  const localSeen = new Set<string>();
+  const avoidSet = new Set(avoidKeys);
+  const maxAttempts = count * 12;
+  let attempts = 0;
+  while (out.length < count && attempts < maxAttempts) {
+    attempts += 1;
+    const q = generateQuestion(rand(weighted), difficulty);
+    const key = questionKey(q);
+    if (localSeen.has(key)) continue;
+    if (avoidSet.has(key) && attempts < maxAttempts - count) continue;
+    localSeen.add(key);
+    out.push(q);
+  }
+  while (out.length < count) {
+    const q = generateQuestion(rand(weighted), difficulty);
+    out.push(q);
   }
   return out;
 }

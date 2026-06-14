@@ -3,7 +3,7 @@ import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AyahCard } from "@/src/components/AyahCard";
 import { Button } from "@/src/components/Button";
@@ -13,8 +13,14 @@ import { OptionButton } from "@/src/components/OptionButton";
 import { ProgressBar } from "@/src/components/ProgressBar";
 import { useTheme } from "@/src/context/ThemeContext";
 import { Answer, Question, SessionResult } from "@/src/types";
-import { addAnswerToStats, addMistake, saveSession } from "@/src/utils/progress";
-import { generateExam } from "@/src/utils/quiz-generator";
+import {
+  addAnswerToStats,
+  addMistake,
+  loadRecentKeys,
+  pushRecentKeys,
+  saveSession,
+} from "@/src/utils/progress";
+import { generateExam, questionKey } from "@/src/utils/quiz-generator";
 
 const EXAM_QUESTIONS = 15;
 const EXAM_DURATION_SECONDS = 10 * 60; // 10 minutes
@@ -28,6 +34,7 @@ function formatTime(s: number): string {
 export default function ExamScreen() {
   const router = useRouter();
   const { colors, settings } = useTheme();
+  const insets = useSafeAreaInsets();
 
   const [questions, setQuestions] = useState<Question[]>([]);
   const [idx, setIdx] = useState(0);
@@ -57,8 +64,9 @@ export default function ExamScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [started, done]);
 
-  const start = () => {
-    setQuestions(generateExam(EXAM_QUESTIONS, settings.difficulty));
+  const start = async () => {
+    const avoid = await loadRecentKeys();
+    setQuestions(generateExam(EXAM_QUESTIONS, settings.difficulty, avoid));
     setStarted(true);
     startedAtRef.current = Date.now();
   };
@@ -76,6 +84,9 @@ export default function ExamScreen() {
       answers: answersRef.current,
     };
     await saveSession(session);
+    if (questions.length > 0) {
+      await pushRecentKeys(questions.map((q) => questionKey(q)));
+    }
     setDone(true);
     if (timeUp && settings.soundEnabled && Platform.OS !== "web") {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -85,7 +96,7 @@ export default function ExamScreen() {
   const current = questions[idx];
   const optionsAreArabic = useMemo(() => {
     if (!current) return false;
-    return ["continue", "previous", "next"].includes(current.mode);
+    return ["continue", "previous", "next", "page_start", "page_end"].includes(current.mode);
   }, [current]);
 
   const submit = async (i: number) => {
@@ -134,7 +145,7 @@ export default function ExamScreen() {
         style={[styles.safe, { backgroundColor: colors.background }]}
         testID="exam-intro-screen"
       >
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom }]}>
           <ScreenHeader title="Sınav Modu" onBack={() => router.back()} />
 
           <Card style={{ marginTop: 14 }} highlighted>
@@ -193,7 +204,7 @@ export default function ExamScreen() {
         style={[styles.safe, { backgroundColor: colors.background }]}
         testID="exam-result-screen"
       >
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom }]}>
           <ScreenHeader title="Sınav Sonucu" onBack={() => router.back()} />
 
           <Card style={{ marginTop: 16, alignItems: "center", paddingVertical: 26 }} highlighted={passed}>
@@ -285,7 +296,7 @@ export default function ExamScreen() {
       style={[styles.safe, { backgroundColor: colors.background }]}
       testID="exam-live-screen"
     >
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom }]} showsVerticalScrollIndicator={false}>
         <ScreenHeader
           title="Sınav"
           subtitle={`Soru ${idx + 1} / ${questions.length}`}

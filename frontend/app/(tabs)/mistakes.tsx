@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/src/components/Button";
 import { Card } from "@/src/components/Card";
@@ -14,6 +14,7 @@ import { loadMistakes, removeMistake } from "@/src/utils/progress";
 export default function MistakesScreen() {
   const { colors } = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [items, setItems] = useState<Answer[]>([]);
 
   const refresh = useCallback(async () => {
@@ -32,7 +33,7 @@ export default function MistakesScreen() {
       style={[styles.safe, { backgroundColor: colors.background }]}
       testID="mistakes-screen"
     >
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom + 60 }]} showsVerticalScrollIndicator={false}>
         <Text style={[styles.eyebrow, { color: colors.secondary }]}>YANLIŞLAR</Text>
         <Text style={[styles.title, { color: colors.textPrimary }]}>Hata Defteri</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>

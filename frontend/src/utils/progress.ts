@@ -1,5 +1,12 @@
 import { storage } from "@/src/utils/storage";
-import { Answer, AppSettings, DailyStats, DEFAULT_SETTINGS, SessionResult } from "@/src/types";
+import {
+  Answer,
+  AppSettings,
+  DailyStats,
+  DEFAULT_SETTINGS,
+  InProgressSession,
+  SessionResult,
+} from "@/src/types";
 
 const KEYS = {
   settings: "hafiz.settings.v1",
@@ -7,7 +14,22 @@ const KEYS = {
   sessions: "hafiz.sessions.v1", // SessionResult[]
   mistakes: "hafiz.mistakes.v1", // Answer[] (incorrect only)
   lastSession: "hafiz.lastSession.v1", // SessionResult | null
-};
+  inProgress: "hafiz.inProgress.v1", // InProgressSession | null
+  recent: "hafiz.recent.v1", // string[] question keys
+} as const;
+
+// All keys that should be wiped by "Reset all data".
+// Settings are kept so user doesn't lose theme/font/difficulty preferences.
+const RESET_KEYS: string[] = [
+  KEYS.stats,
+  KEYS.sessions,
+  KEYS.mistakes,
+  KEYS.lastSession,
+  KEYS.inProgress,
+  KEYS.recent,
+];
+
+const RECENT_LIMIT = 60; // remember last 60 question keys to avoid repeats
 
 function todayKey(): string {
   const d = new Date();
@@ -74,13 +96,11 @@ export function computeAggregate(daily: DailyStats[]): AggregateStats {
   const wrong = daily.reduce((s, d) => s + d.wrong, 0);
   const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
 
-  // Streak: consecutive days with total>0 ending today (or yesterday)
   const dayMap = new Map(daily.map((d) => [d.date, d]));
   let streak = 0;
   const cursor = new Date();
-  // Allow today not yet played
   const todayStr = todayKey();
-  if (!dayMap.get(todayStr) || (dayMap.get(todayStr)!.total === 0)) {
+  if (!dayMap.get(todayStr) || dayMap.get(todayStr)!.total === 0) {
     cursor.setDate(cursor.getDate() - 1);
   }
   while (true) {
@@ -95,7 +115,6 @@ export function computeAggregate(daily: DailyStats[]): AggregateStats {
   }
 
   const today = dayMap.get(todayStr) || { date: todayStr, total: 0, correct: 0, wrong: 0 };
-
   return { total, correct, wrong, accuracy, streak, today, daily };
 }
 
@@ -171,7 +190,6 @@ export async function loadMistakes(): Promise<Answer[]> {
 
 export async function addMistake(answer: Answer): Promise<void> {
   const list = await loadMistakes();
-  // dedupe by question prompt+ayahId+mode
   const key = `${answer.mode}:${answer.ayahId}:${answer.prompt}`;
   const filtered = list.filter((m) => `${m.mode}:${m.ayahId}:${m.prompt}` !== key);
   filtered.unshift(answer);
@@ -185,9 +203,56 @@ export async function removeMistake(answer: Answer): Promise<void> {
   await storage.setItem(KEYS.mistakes, JSON.stringify(filtered));
 }
 
+// ----- In-progress quiz session (resume feature) -----
+export async function saveInProgress(session: InProgressSession): Promise<void> {
+  await storage.setItem(KEYS.inProgress, JSON.stringify(session));
+}
+
+export async function loadInProgress(): Promise<InProgressSession | null> {
+  const raw = await storage.getItem<string>(KEYS.inProgress, "");
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as InProgressSession;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearInProgress(): Promise<void> {
+  await storage.removeItem(KEYS.inProgress);
+}
+
+// ----- Recent question keys (for deduplication) -----
+export async function loadRecentKeys(): Promise<string[]> {
+  const raw = await storage.getItem<string>(KEYS.recent, "");
+  if (!raw) return [];
+  try {
+    return JSON.parse(raw) as string[];
+  } catch {
+    return [];
+  }
+}
+
+export async function pushRecentKeys(keys: string[]): Promise<void> {
+  if (keys.length === 0) return;
+  const current = await loadRecentKeys();
+  // Newest first, then drop dupes, then trim
+  const merged: string[] = [];
+  const seen = new Set<string>();
+  for (const k of [...keys, ...current]) {
+    if (!seen.has(k)) {
+      seen.add(k);
+      merged.push(k);
+    }
+    if (merged.length >= RECENT_LIMIT) break;
+  }
+  await storage.setItem(KEYS.recent, JSON.stringify(merged));
+}
+
+// ----- Full reset -----
 export async function clearAllProgress(): Promise<void> {
-  await storage.removeItem(KEYS.stats);
-  await storage.removeItem(KEYS.sessions);
-  await storage.removeItem(KEYS.mistakes);
-  await storage.removeItem(KEYS.lastSession);
+  // Iterate explicitly so a single failing key doesn't skip the rest
+  for (const k of RESET_KEYS) {
+    await storage.removeItem(k);
+  }
 }

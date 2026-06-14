@@ -10,19 +10,20 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Card } from "@/src/components/Card";
 import { StatChip } from "@/src/components/Common";
 import { ProgressBar } from "@/src/components/ProgressBar";
 import { useTheme } from "@/src/context/ThemeContext";
-import { QUIZ_MODES } from "@/src/data/quiz-modes";
-import { SessionResult } from "@/src/types";
+import { QUIZ_MODES, getModeMeta } from "@/src/data/quiz-modes";
+import { InProgressSession, SessionResult } from "@/src/types";
 import {
   AggregateStats,
   computeAggregate,
   getLastSession,
   loadDailyStats,
+  loadInProgress,
 } from "@/src/utils/progress";
 
 const { width } = Dimensions.get("window");
@@ -34,8 +35,10 @@ const DAILY_GOAL = 20;
 export default function Home() {
   const { colors, mode } = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [agg, setAgg] = useState<AggregateStats | null>(null);
   const [last, setLast] = useState<SessionResult | null>(null);
+  const [inProgress, setInProgress] = useState<InProgressSession | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -43,11 +46,16 @@ export default function Home() {
         const daily = await loadDailyStats();
         setAgg(computeAggregate(daily));
         setLast(await getLastSession());
+        setInProgress(await loadInProgress());
       })();
     }, []),
   );
 
   const todayProgress = agg ? Math.min(1, agg.today.total / DAILY_GOAL) : 0;
+  const resumeMode = inProgress?.mode;
+  const resumeMeta = resumeMode ? getModeMeta(resumeMode) : null;
+  const resumeQuestion = inProgress ? inProgress.idx + 1 : 0;
+  const resumeTotal = inProgress?.questions.length || 0;
 
   return (
     <SafeAreaView
@@ -57,7 +65,7 @@ export default function Home() {
     >
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: 32 + insets.bottom + 60 }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Greeting */}
@@ -146,16 +154,20 @@ export default function Home() {
         <View style={styles.quickRow}>
           <TouchableOpacity
             testID="quick-continue-btn"
-            disabled={!last}
+            disabled={!inProgress}
             onPress={() => {
-              if (last) router.push(`/quiz/${last.mode === "exam" ? "continue" : last.mode}`);
+              if (inProgress) {
+                router.push(
+                  `/quiz/${inProgress.isMistakesOnly ? "mistakes-only" : inProgress.mode}`,
+                );
+              }
             }}
             style={[
               styles.quickBtn,
               {
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
-                opacity: last ? 1 : 0.55,
+                opacity: inProgress ? 1 : 0.55,
               },
             ]}
           >
@@ -164,7 +176,9 @@ export default function Home() {
               Devam Et
             </Text>
             <Text style={[styles.quickSub, { color: colors.textSecondary }]} numberOfLines={1}>
-              {last ? "Son oturum" : "Henüz yok"}
+              {inProgress && resumeMeta
+                ? `${resumeMeta.shortTitle} · ${resumeQuestion}/${resumeTotal}`
+                : "Yarım soru yok"}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -209,9 +223,7 @@ export default function Home() {
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
             Çalışma Modları
           </Text>
-          <Text style={[styles.sectionMore, { color: colors.textSecondary }]}>
-            7 mod
-          </Text>
+          <Text style={[styles.sectionMore, { color: colors.textSecondary }]}>8 mod</Text>
         </View>
 
         {/* Bento grid */}

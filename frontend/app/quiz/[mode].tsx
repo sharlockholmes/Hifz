@@ -1,9 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AyahCard } from "@/src/components/AyahCard";
 import { Button } from "@/src/components/Button";
@@ -12,16 +12,21 @@ import { ScreenHeader } from "@/src/components/Common";
 import { OptionButton } from "@/src/components/OptionButton";
 import { ProgressBar } from "@/src/components/ProgressBar";
 import { useTheme } from "@/src/context/ThemeContext";
-import { QUIZ_MODES, getModeMeta } from "@/src/data/quiz-modes";
-import { Answer, Question, QuizMode, SessionResult } from "@/src/types";
+import { getModeMeta } from "@/src/data/quiz-modes";
+import { Answer, InProgressSession, Question, QuizMode, SessionResult } from "@/src/types";
 import {
   addAnswerToStats,
   addMistake,
+  clearInProgress,
+  loadInProgress,
   loadMistakes,
+  loadRecentKeys,
+  pushRecentKeys,
   removeMistake,
+  saveInProgress,
   saveSession,
 } from "@/src/utils/progress";
-import { generateQuestion, generateQuiz } from "@/src/utils/quiz-generator";
+import { generateQuiz, questionKey } from "@/src/utils/quiz-generator";
 
 const QUESTIONS_PER_SESSION = 10;
 
@@ -40,7 +45,8 @@ function buildMistakeQuestion(m: Answer): Question {
 export default function QuizScreen() {
   const { mode } = useLocalSearchParams<{ mode: string }>();
   const router = useRouter();
-  const { colors, settings, mode: themeMode } = useTheme();
+  const { colors, settings } = useTheme();
+  const insets = useSafeAreaInsets();
 
   const isMistakes = mode === "mistakes-only";
   const quizMode = (isMistakes ? "continue" : (mode as QuizMode)) || "continue";
@@ -55,24 +61,69 @@ export default function QuizScreen() {
   const [correctCount, setCorrectCount] = useState(0);
   const [wrongCount, setWrongCount] = useState(0);
   const [done, setDone] = useState(false);
+  const [ready, setReady] = useState(false);
   const startedAtRef = useRef<number>(Date.now());
   const answersRef = useRef<Answer[]>([]);
 
-  // Initial load
+  // Initial load — supports resume from saved in-progress session
   useEffect(() => {
     (async () => {
+      const existing = await loadInProgress();
+      const sameMode =
+        existing &&
+        existing.mode === quizMode &&
+        existing.isMistakesOnly === isMistakes &&
+        existing.idx < existing.questions.length;
+
+      if (sameMode && existing) {
+        // Resume!
+        setQuestions(existing.questions);
+        setIdx(existing.idx);
+        setCorrectCount(existing.correctCount);
+        setWrongCount(existing.wrongCount);
+        answersRef.current = existing.answers;
+        startedAtRef.current = existing.startedAt;
+        setReady(true);
+        return;
+      }
+
+      // Fresh session — clear any unrelated in-progress
+      if (existing) await clearInProgress();
+
       if (isMistakes) {
         const m = await loadMistakes();
         const qs = m.slice(0, QUESTIONS_PER_SESSION).map(buildMistakeQuestion);
         setQuestions(qs);
       } else {
-        setQuestions(generateQuiz(quizMode, QUESTIONS_PER_SESSION, settings.difficulty));
+        const avoid = await loadRecentKeys();
+        setQuestions(generateQuiz(quizMode, QUESTIONS_PER_SESSION, settings.difficulty, avoid));
       }
+      setReady(true);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const current = questions[idx];
+
+  // Persist in-progress whenever idx/counts change
+  const persistInProgress = useCallback(
+    async (overrideIdx?: number) => {
+      if (questions.length === 0 || done) return;
+      const session: InProgressSession = {
+        mode: quizMode,
+        isMistakesOnly: isMistakes,
+        questions,
+        idx: overrideIdx ?? idx,
+        correctCount,
+        wrongCount,
+        answers: answersRef.current,
+        startedAt: startedAtRef.current,
+        savedAt: Date.now(),
+      };
+      await saveInProgress(session);
+    },
+    [questions, done, quizMode, isMistakes, idx, correctCount, wrongCount],
+  );
 
   const submit = async (i: number) => {
     if (revealed || !current) return;
@@ -109,43 +160,45 @@ export default function QuizScreen() {
 
   const next = async () => {
     if (idx + 1 >= questions.length) {
-      // Finish
+      // Finish — persist session result, push recent keys, clear in-progress
       const session: SessionResult = {
         id: Math.random().toString(36).slice(2, 10),
         mode: isMistakes ? "continue" : quizMode,
         startedAt: startedAtRef.current,
         finishedAt: Date.now(),
-        correct: correctCount + (current && selected === current.correctIndex ? 0 : 0),
-        wrong: wrongCount,
+        correct: answersRef.current.filter((a) => a.correct).length,
+        wrong: answersRef.current.filter((a) => !a.correct).length,
         total: questions.length,
         answers: answersRef.current,
       };
-      session.correct = answersRef.current.filter((a) => a.correct).length;
-      session.wrong = answersRef.current.filter((a) => !a.correct).length;
       await saveSession(session);
+      await pushRecentKeys(questions.map((q) => questionKey(q)));
+      await clearInProgress();
       setDone(true);
       return;
     }
-    setIdx((i) => i + 1);
+    const newIdx = idx + 1;
+    setIdx(newIdx);
     setSelected(null);
     setRevealed(false);
+    // Persist updated progress
+    await persistInProgress(newIdx);
   };
 
   const optionsAreArabic = useMemo(() => {
     if (!current) return false;
-    return ["continue", "previous", "next"].includes(current.mode);
+    // Modes where the ANSWER options are Arabic ayahs
+    return ["continue", "previous", "next", "page_start", "page_end"].includes(current.mode);
   }, [current]);
 
-  if (!current && !done) {
+  if (!ready && !done) {
     return (
       <SafeAreaView
         edges={["top", "bottom"]}
         style={[styles.safe, { backgroundColor: colors.background }]}
       >
         <View style={styles.empty}>
-          <Text style={{ color: colors.textPrimary, fontSize: 16, marginBottom: 12 }}>
-            Yükleniyor...
-          </Text>
+          <Text style={{ color: colors.textPrimary, fontSize: 16 }}>Yükleniyor…</Text>
         </View>
       </SafeAreaView>
     );
@@ -161,16 +214,15 @@ export default function QuizScreen() {
         style={[styles.safe, { backgroundColor: colors.background }]}
         testID="quiz-result-screen"
       >
-        <ScrollView contentContainerStyle={{ padding: 20 }}>
+        <ScrollView
+          contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom }]}
+        >
           <ScreenHeader title="Sonuç" onBack={() => router.back()} />
-
           <Card style={{ marginTop: 16, alignItems: "center", paddingVertical: 26 }}>
             <View
               style={[
                 styles.resultIcon,
-                {
-                  backgroundColor: passed ? colors.success + "1F" : colors.error + "1F",
-                },
+                { backgroundColor: passed ? colors.success + "1F" : colors.error + "1F" },
               ]}
             >
               <Ionicons
@@ -188,7 +240,6 @@ export default function QuizScreen() {
             <Text style={[styles.resultSub, { color: colors.textSecondary }]}>
               {correctCount} doğru / {wrongCount} yanlış · {total} soru
             </Text>
-
             <View style={{ width: "100%", marginTop: 20 }}>
               <ProgressBar value={acc / 100} goldFill={passed} />
             </View>
@@ -201,7 +252,6 @@ export default function QuizScreen() {
             fullWidth
             icon={<Ionicons name="refresh" size={18} color={colors.textOnPrimary} />}
             onPress={() => {
-              // Fully remount via router to avoid DOM reconciliation glitches on web
               router.replace(`/quiz/${isMistakes ? "mistakes-only" : quizMode}`);
             }}
           />
@@ -218,6 +268,27 @@ export default function QuizScreen() {
     );
   }
 
+  if (!current) {
+    return (
+      <SafeAreaView
+        edges={["top", "bottom"]}
+        style={[styles.safe, { backgroundColor: colors.background }]}
+      >
+        <View style={styles.empty}>
+          <Text style={{ color: colors.textPrimary, fontSize: 16, marginBottom: 12 }}>
+            Bu modda henüz çözecek soru yok.
+          </Text>
+          <Button
+            testID="empty-back-btn"
+            title="Geri Dön"
+            variant="secondary"
+            onPress={() => router.back()}
+          />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   const progress = (idx + 1) / questions.length;
 
   return (
@@ -226,7 +297,10 @@ export default function QuizScreen() {
       style={[styles.safe, { backgroundColor: colors.background }]}
       testID="quiz-screen"
     >
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom }]}
+        showsVerticalScrollIndicator={false}
+      >
         <ScreenHeader
           title={meta.title}
           subtitle={`Soru ${idx + 1} / ${questions.length}`}
@@ -253,26 +327,43 @@ export default function QuizScreen() {
 
         <Text style={[styles.prompt, { color: colors.textPrimary }]}>{current.prompt}</Text>
 
+        {/* Primary ayah card (or page badge for page_start/page_end which have no source ayah) */}
         {current.arabicPrompt ? (
           <View style={{ marginVertical: 14 }}>
             <AyahCard
               arabic={current.arabicPrompt}
-              caption={
-                current.mode === "continue"
-                  ? "DEVAM ETTİRİLECEK BÖLÜM"
-                  : current.mode === "previous"
-                    ? "VERİLEN AYET"
-                    : current.mode === "next"
-                      ? "VERİLEN AYET"
-                      : "AYET METNİ"
-              }
+              caption={current.promptCaption}
               fontScale={settings.fontScale}
               testID="ayah-prompt-card"
             />
           </View>
+        ) : current.promptCaption ? (
+          <View
+            style={[
+              styles.pageBadge,
+              { backgroundColor: colors.surfaceSecondary, borderColor: colors.border },
+            ]}
+            testID="page-badge"
+          >
+            <Ionicons name="book-outline" size={18} color={colors.secondary} />
+            <Text style={[styles.pageBadgeText, { color: colors.textPrimary }]}>
+              {current.promptCaption}
+            </Text>
+          </View>
         ) : null}
 
-        {/* Options */}
+        {/* Secondary ayah card for "similar" mode */}
+        {current.arabicPromptSecondary ? (
+          <View style={{ marginTop: 10, marginBottom: 14 }}>
+            <AyahCard
+              arabic={current.arabicPromptSecondary}
+              caption="İKİNCİ AYET"
+              fontScale={settings.fontScale}
+              testID="ayah-prompt-card-secondary"
+            />
+          </View>
+        ) : null}
+
         <View style={{ gap: 10, marginTop: 6 }}>
           {current.options.map((opt, i) => (
             <OptionButton
@@ -290,7 +381,6 @@ export default function QuizScreen() {
           ))}
         </View>
 
-        {/* Feedback / Next */}
         {revealed ? (
           <View
             style={[
@@ -341,8 +431,6 @@ export default function QuizScreen() {
           }
           onPress={next}
         />
-
-        <View style={{ height: 24 }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -355,6 +443,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
+    padding: 24,
   },
   prompt: {
     fontSize: 17,
@@ -384,6 +473,23 @@ const styles = StyleSheet.create({
   },
   feedbackTitle: { fontSize: 14, fontWeight: "700" },
   feedbackText: { fontSize: 12, marginTop: 2, lineHeight: 17 },
+  pageBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginTop: 14,
+    marginBottom: 6,
+  },
+  pageBadgeText: {
+    fontSize: 13,
+    fontWeight: "700",
+    letterSpacing: 1.2,
+  },
   resultIcon: {
     width: 80,
     height: 80,

@@ -1,10 +1,11 @@
 export type QuizMode =
+  | "page_start" // Sayfa Başı Bulma (PRIORITY)
+  | "page_end" // Sayfa Sonu Bulma (PRIORITY)
+  | "surah" // Sure Bulma (PRIORITY)
+  | "juz" // Cüz Bulma (PRIORITY)
   | "continue" // Ayet Devam Ettirme
   | "previous" // Önceki Ayet
   | "next" // Sonraki Ayet
-  | "surah" // Sure Bulma
-  | "juz" // Cüz Bulma
-  | "page" // Sayfa Bulma
   | "similar"; // Benzer Ayetler
 
 export type Difficulty = "easy" | "medium" | "hard";
@@ -12,9 +13,12 @@ export type Difficulty = "easy" | "medium" | "hard";
 export interface Question {
   id: string;
   mode: QuizMode;
-  ayahId: string; // reference ayah
+  ayahId: string; // primary reference ayah
+  ayahIdSecondary?: string; // for similar mode (two-ayah questions)
   prompt: string; // Turkish prompt
-  arabicPrompt?: string; // ayah arabic shown to user
+  arabicPrompt?: string; // primary arabic shown to user
+  arabicPromptSecondary?: string; // secondary arabic (similar mode)
+  promptCaption?: string; // optional caption above ayah cards (e.g. page number)
   options: string[];
   correctIndex: number;
   explanation?: string;
@@ -53,7 +57,7 @@ export interface DailyStats {
 
 export interface AppSettings {
   themeMode: "system" | "light" | "dark";
-  fontScale: number; // 0.9 - 1.3
+  fontScale: number;
   difficulty: Difficulty;
   soundEnabled: boolean;
 }
@@ -64,3 +68,16 @@ export const DEFAULT_SETTINGS: AppSettings = {
   difficulty: "medium",
   soundEnabled: true,
 };
+
+// In-progress session for resume feature
+export interface InProgressSession {
+  mode: QuizMode; // never "exam" — exam is its own ephemeral flow
+  isMistakesOnly: boolean;
+  questions: Question[];
+  idx: number;
+  correctCount: number;
+  wrongCount: number;
+  answers: Answer[];
+  startedAt: number;
+  savedAt: number;
+}

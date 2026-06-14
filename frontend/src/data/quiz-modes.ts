@@ -10,15 +10,53 @@ export interface QuizModeMeta {
   accent: "primary" | "gold" | "surface";
 }
 
+// Ordered by Hifz exam preparation priority per user request:
+// Sayfa Başı, Sayfa Sonu, Sure Bulma, Cüz Bulma → emphasized.
 export const QUIZ_MODES: QuizModeMeta[] = [
+  {
+    key: "page_start",
+    title: "Sayfa Başı Bulma",
+    shortTitle: "Sayfa Başı",
+    description: "Sayfanın ilk ayetini tespit et",
+    icon: "arrow-up-circle",
+    span: 2,
+    accent: "primary",
+  },
+  {
+    key: "page_end",
+    title: "Sayfa Sonu Bulma",
+    shortTitle: "Sayfa Sonu",
+    description: "Sayfanın son ayetini tespit et",
+    icon: "arrow-down-circle",
+    span: 2,
+    accent: "primary",
+  },
+  {
+    key: "surah",
+    title: "Sure Bulma",
+    shortTitle: "Sure",
+    description: "Ayetin suresini bul",
+    icon: "book",
+    span: 1,
+    accent: "gold",
+  },
+  {
+    key: "juz",
+    title: "Cüz Bulma",
+    shortTitle: "Cüz",
+    description: "Ayetin cüzünü belirle",
+    icon: "library",
+    span: 1,
+    accent: "gold",
+  },
   {
     key: "continue",
     title: "Ayet Devam Ettirme",
     shortTitle: "Ayet Devamı",
-    description: "Ayetin başlangıcını gör, devamını seç",
+    description: "Ayetin devamını seç",
     icon: "play-forward",
-    span: 2,
-    accent: "primary",
+    span: 1,
+    accent: "surface",
   },
   {
     key: "previous",
@@ -39,40 +77,13 @@ export const QUIZ_MODES: QuizModeMeta[] = [
     accent: "surface",
   },
   {
-    key: "surah",
-    title: "Sure Bulma",
-    shortTitle: "Sure",
-    description: "Ayetin suresini tespit et",
-    icon: "book",
-    span: 1,
-    accent: "gold",
-  },
-  {
-    key: "juz",
-    title: "Cüz Bulma",
-    shortTitle: "Cüz",
-    description: "Ayetin cüzünü belirle",
-    icon: "library",
-    span: 1,
-    accent: "surface",
-  },
-  {
-    key: "page",
-    title: "Sayfa Bulma",
-    shortTitle: "Sayfa",
-    description: "Ayetin sayfa numarasını bul",
-    icon: "document-text",
-    span: 1,
-    accent: "surface",
-  },
-  {
     key: "similar",
     title: "Benzer Ayetler",
     shortTitle: "Müteşabih",
-    description: "Karıştırılan ayetleri ayırt et",
+    description: "İki benzer ayetin yerini ayırt et",
     icon: "git-compare",
     span: 1,
-    accent: "gold",
+    accent: "surface",
   },
 ];
 
