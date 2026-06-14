@@ -78,6 +78,43 @@ function lastAyahOfPage(page: number): Ayah | undefined {
   return list?.[list.length - 1];
 }
 
+// ---- Surah-level helpers (used for Juz 30 page_start / page_end) ----
+function firstAyahOfSurah(surahNumber: number): Ayah | undefined {
+  return AYAHS.filter((a) => a.surahNumber === surahNumber).sort(
+    (a, b) => a.ayahNumber - b.ayahNumber,
+  )[0];
+}
+
+function lastAyahOfSurah(surahNumber: number): Ayah | undefined {
+  const last = AYAHS.filter((a) => a.surahNumber === surahNumber).sort(
+    (a, b) => b.ayahNumber - a.ayahNumber,
+  )[0];
+  if (!last) return undefined;
+  const meta = SURAHS.find((s) => s.number === surahNumber);
+  // Only return if the surah is complete in our dataset; otherwise the
+  // "last ayah" wouldn't actually be the true final ayah.
+  if (meta && last.ayahNumber !== meta.totalAyahs) return undefined;
+  return last;
+}
+
+// Surahs in Juz 30 whose FIRST ayah exists in our dataset.
+const JUZ30_SURAH_STARTS: number[] = Array.from(
+  new Set(
+    AYAHS.filter((a) => a.juz === 30 && a.ayahNumber === 1).map((a) => a.surahNumber),
+  ),
+);
+
+// Surahs in Juz 30 whose LAST ayah exists in our dataset.
+const JUZ30_SURAH_ENDS: number[] = Array.from(
+  new Set(
+    SURAHS.filter((s) => lastAyahOfSurah(s.number)?.juz === 30).map((s) => s.number),
+  ),
+);
+
+function surahName(n: number): string {
+  return SURAHS.find((s) => s.number === n)?.name ?? "";
+}
+
 function splitArabicPrompt(ayah: Ayah): { shown: string; hidden: string } {
   const words = ayah.arabic.split(" ");
   if (words.length <= 2) {
@@ -212,19 +249,77 @@ function genJuz(difficulty: Difficulty): Question {
 }
 
 function genPageStart(difficulty: Difficulty): Question | null {
+  // Find which juz numbers we can build a question for
   const pages = Array.from(PAGES_INDEX.keys());
   if (pages.length < 4) return null;
 
-  // 70% — Show a page-START verse, ask which juz+page it belongs to.
-  // 30% — Show "X. Cüz, Y. sayfa", ask which VERSE starts it. (legacy variant)
+  // Pick a juz that has data
+  const juzCandidates = Array.from(new Set(AYAHS.map((a) => a.juz)));
+  const juz = rand(juzCandidates);
+
+  // ---- Juz 30: SURAH-BASED logic ----
+  if (juz === 30) {
+    if (JUZ30_SURAH_STARTS.length < 4) {
+      // Not enough surahs to make a 4-option question — fall through
+      return null;
+    }
+    const askJuzSurah = Math.random() < 0.7;
+
+    if (askJuzSurah) {
+      // Primary: show first ayah of a surah → ask which surah
+      const correctSurah = rand(JUZ30_SURAH_STARTS);
+      const correctAyah = firstAyahOfSurah(correctSurah)!;
+      const distractorSurahs = pickDistractors(JUZ30_SURAH_STARTS, correctSurah, 3);
+      const { options, correctIndex } = buildOptions(
+        correctSurah,
+        distractorSurahs,
+        (n) => `${surahName(n)} Suresi`,
+      );
+      return {
+        id: uid(),
+        mode: "page_start",
+        ayahId: correctAyah.id,
+        prompt: "Bu ayet hangi surenin başıdır?",
+        arabicPrompt: correctAyah.arabic,
+        promptCaption: "SURE BAŞI AYETİ",
+        options,
+        correctIndex,
+        explanation: `${surahName(correctSurah)} Suresi'nin ilk ayeti`,
+        difficulty,
+      };
+    }
+
+    // Legacy: show "X Suresi" → which Arabic ayah starts it?
+    const correctSurah = rand(JUZ30_SURAH_STARTS);
+    const correct = firstAyahOfSurah(correctSurah)!;
+    const distractorSurahs = pickDistractors(JUZ30_SURAH_STARTS, correctSurah, 3);
+    const distractors = distractorSurahs.map((n) => firstAyahOfSurah(n)!).filter(Boolean);
+    const { options, correctIndex } = buildOptions(correct, distractors, (v) => v.arabic);
+    return {
+      id: uid(),
+      mode: "page_start",
+      ayahId: correct.id,
+      prompt: `${surahName(correctSurah)} Suresi'nin başlangıç ayeti hangisidir?`,
+      promptCaption: `${surahName(correctSurah).toUpperCase()} SURESİ`,
+      options,
+      correctIndex,
+      explanation: `${surahName(correctSurah)} Suresi başı`,
+      difficulty,
+    };
+  }
+
+  // ---- Juz 1-29: PAGE-BASED logic (juz-relative page numbers) ----
+  // (kept for when we expand the dataset beyond Juz 30)
+  const juzPages = pages.filter((p) => firstAyahOfPage(p)?.juz === juz);
+  if (juzPages.length < 4) return null;
   const askJuzPage = Math.random() < 0.7;
 
   if (askJuzPage) {
-    const page = rand(pages);
+    const page = rand(juzPages);
     const correctAyah = firstAyahOfPage(page)!;
     const correctRel = pageWithinJuz(page, correctAyah.juz);
     const correct = { juz: correctAyah.juz, page, rel: correctRel };
-    const wrongPages = pickDistractors(pages, page, 3);
+    const wrongPages = pickDistractors(juzPages, page, 3);
     const distractors = wrongPages.map((p) => {
       const sample = firstAyahOfPage(p);
       const j = sample?.juz ?? correctAyah.juz;
@@ -233,7 +328,7 @@ function genPageStart(difficulty: Difficulty): Question | null {
     const { options, correctIndex } = buildOptions(
       correct,
       distractors,
-      (v) => `${v.juz}. Cüz — ${v.rel}. Sayfa`,
+      (v) => `${v.juz}. Cüzün ${v.rel}. Sayfası`,
     );
     return {
       id: uid(),
@@ -249,30 +344,20 @@ function genPageStart(difficulty: Difficulty): Question | null {
     };
   }
 
-  // Legacy variant: which verse starts the given (juz, page)
-  const page = rand(pages);
+  const page = rand(juzPages);
   const correct = firstAyahOfPage(page)!;
   const rel = pageWithinJuz(page, correct.juz);
-  const otherFirsts = pages
+  const otherFirsts = juzPages
     .filter((p) => p !== page)
     .map((p) => firstAyahOfPage(p)!)
     .filter(Boolean);
   const distractors = pickDistractors(otherFirsts, correct, 3, (a, b) => a.id === b.id);
-  while (distractors.length < 3) {
-    const extra = pickDistractors(
-      AYAHS,
-      correct,
-      3 - distractors.length,
-      (a, b) => a.id === b.id || distractors.some((d) => d.id === a.id),
-    );
-    distractors.push(...extra);
-  }
   const { options, correctIndex } = buildOptions(correct, distractors.slice(0, 3), (v) => v.arabic);
   return {
     id: uid(),
     mode: "page_start",
     ayahId: correct.id,
-    prompt: `${correct.juz}. cüzün ${rel}. sayfasının başlangıç ayeti hangisidir?`,
+    prompt: `${correct.juz}. Cüzün ${rel}. Sayfasının başlangıç ayeti hangisidir?`,
     promptCaption: `${correct.juz}. CÜZ · ${rel}. SAYFA`,
     options,
     correctIndex,
@@ -285,15 +370,67 @@ function genPageEnd(difficulty: Difficulty): Question | null {
   const pages = Array.from(PAGES_INDEX.keys());
   if (pages.length < 4) return null;
 
-  // 70% — Show page-END verse, ask which juz+page. 30% — legacy variant.
+  const juzCandidates = Array.from(new Set(AYAHS.map((a) => a.juz)));
+  const juz = rand(juzCandidates);
+
+  // ---- Juz 30: SURAH-BASED logic ----
+  if (juz === 30) {
+    if (JUZ30_SURAH_ENDS.length < 4) return null;
+    const askJuzSurah = Math.random() < 0.7;
+
+    if (askJuzSurah) {
+      const correctSurah = rand(JUZ30_SURAH_ENDS);
+      const correctAyah = lastAyahOfSurah(correctSurah)!;
+      const distractorSurahs = pickDistractors(JUZ30_SURAH_ENDS, correctSurah, 3);
+      const { options, correctIndex } = buildOptions(
+        correctSurah,
+        distractorSurahs,
+        (n) => `${surahName(n)} Suresi`,
+      );
+      return {
+        id: uid(),
+        mode: "page_end",
+        ayahId: correctAyah.id,
+        prompt: "Bu ayet hangi surenin son ayetidir?",
+        arabicPrompt: correctAyah.arabic,
+        promptCaption: "SURE SONU AYETİ",
+        options,
+        correctIndex,
+        explanation: `${surahName(correctSurah)} Suresi'nin son ayeti`,
+        difficulty,
+      };
+    }
+
+    // Legacy: show "X Suresi" → which Arabic ayah ends it?
+    const correctSurah = rand(JUZ30_SURAH_ENDS);
+    const correct = lastAyahOfSurah(correctSurah)!;
+    const distractorSurahs = pickDistractors(JUZ30_SURAH_ENDS, correctSurah, 3);
+    const distractors = distractorSurahs.map((n) => lastAyahOfSurah(n)!).filter(Boolean);
+    const { options, correctIndex } = buildOptions(correct, distractors, (v) => v.arabic);
+    return {
+      id: uid(),
+      mode: "page_end",
+      ayahId: correct.id,
+      prompt: `${surahName(correctSurah)} Suresi'nin son ayeti hangisidir?`,
+      promptCaption: `${surahName(correctSurah).toUpperCase()} SURESİ`,
+      options,
+      correctIndex,
+      explanation: `${surahName(correctSurah)} Suresi sonu`,
+      difficulty,
+    };
+  }
+
+  // ---- Juz 1-29: PAGE-BASED logic ----
+  const juzPages = pages.filter((p) => lastAyahOfPage(p)?.juz === juz);
+  if (juzPages.length < 4) return null;
   const askJuzPage = Math.random() < 0.7;
 
   if (askJuzPage) {
-    const page = rand(pages);
+    const page = rand(juzPages);
     const correctAyah = lastAyahOfPage(page)!;
     const correctRel = pageWithinJuz(page, correctAyah.juz);
     const correct = { juz: correctAyah.juz, page, rel: correctRel };
-    const wrongPages = pickDistractors(pages, page, 3);
+    const wrongPages = pickDistractors(juzPages, page, 3);
     const distractors = wrongPages.map((p) => {
       const sample = lastAyahOfPage(p);
       const j = sample?.juz ?? correctAyah.juz;
@@ -302,7 +439,7 @@ function genPageEnd(difficulty: Difficulty): Question | null {
     const { options, correctIndex } = buildOptions(
       correct,
       distractors,
-      (v) => `${v.juz}. Cüz — ${v.rel}. Sayfa`,
+      (v) => `${v.juz}. Cüzün ${v.rel}. Sayfası`,
     );
     return {
       id: uid(),
@@ -318,30 +455,20 @@ function genPageEnd(difficulty: Difficulty): Question | null {
     };
   }
 
-  // Legacy variant: which verse ends the given (juz, page)
-  const page = rand(pages);
+  const page = rand(juzPages);
   const correct = lastAyahOfPage(page)!;
   const rel = pageWithinJuz(page, correct.juz);
-  const otherLasts = pages
+  const otherLasts = juzPages
     .filter((p) => p !== page)
     .map((p) => lastAyahOfPage(p)!)
     .filter(Boolean);
   const distractors = pickDistractors(otherLasts, correct, 3, (a, b) => a.id === b.id);
-  while (distractors.length < 3) {
-    const extra = pickDistractors(
-      AYAHS,
-      correct,
-      3 - distractors.length,
-      (a, b) => a.id === b.id || distractors.some((d) => d.id === a.id),
-    );
-    distractors.push(...extra);
-  }
   const { options, correctIndex } = buildOptions(correct, distractors.slice(0, 3), (v) => v.arabic);
   return {
     id: uid(),
     mode: "page_end",
     ayahId: correct.id,
-    prompt: `${correct.juz}. cüzün ${rel}. sayfasının bitiş ayeti hangisidir?`,
+    prompt: `${correct.juz}. Cüzün ${rel}. Sayfasının bitiş ayeti hangisidir?`,
     promptCaption: `${correct.juz}. CÜZ · ${rel}. SAYFA`,
     options,
     correctIndex,
