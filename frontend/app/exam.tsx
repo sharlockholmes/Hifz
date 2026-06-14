@@ -248,15 +248,8 @@ export default function ExamScreen() {
             fullWidth
             icon={<Ionicons name="refresh" size={18} color={colors.textOnPrimary} />}
             onPress={() => {
-              setIdx(0);
-              setSelected(null);
-              setRevealed(false);
-              setCorrectCount(0);
-              setWrongCount(0);
-              setSeconds(EXAM_DURATION_SECONDS);
-              answersRef.current = [];
-              setDone(false);
-              setStarted(false);
+              // Fully remount the screen to avoid DOM reconciliation issues on web
+              router.replace("/exam");
             }}
           />
           <View style={{ height: 10 }} />

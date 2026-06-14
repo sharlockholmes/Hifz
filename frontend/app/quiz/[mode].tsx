@@ -201,23 +201,8 @@ export default function QuizScreen() {
             fullWidth
             icon={<Ionicons name="refresh" size={18} color={colors.textOnPrimary} />}
             onPress={() => {
-              // Restart same mode
-              setIdx(0);
-              setSelected(null);
-              setRevealed(false);
-              setCorrectCount(0);
-              setWrongCount(0);
-              answersRef.current = [];
-              startedAtRef.current = Date.now();
-              setDone(false);
-              if (isMistakes) {
-                (async () => {
-                  const m = await loadMistakes();
-                  setQuestions(m.slice(0, QUESTIONS_PER_SESSION).map(buildMistakeQuestion));
-                })();
-              } else {
-                setQuestions(generateQuiz(quizMode, QUESTIONS_PER_SESSION, settings.difficulty));
-              }
+              // Fully remount via router to avoid DOM reconciliation glitches on web
+              router.replace(`/quiz/${isMistakes ? "mistakes-only" : quizMode}`);
             }}
           />
           <View style={{ height: 10 }} />
