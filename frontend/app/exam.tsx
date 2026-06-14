@@ -95,8 +95,8 @@ export default function ExamScreen() {
 
   const current = questions[idx];
   const optionsAreArabic = useMemo(() => {
-    if (!current) return false;
-    return ["continue", "previous", "next", "page_start", "page_end"].includes(current.mode);
+    if (!current || current.options.length === 0) return false;
+    return /[\u0600-\u06FF]/.test(current.options[0]);
   }, [current]);
 
   const submit = async (i: number) => {

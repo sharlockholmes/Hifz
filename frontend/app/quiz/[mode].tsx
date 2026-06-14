@@ -186,9 +186,10 @@ export default function QuizScreen() {
   };
 
   const optionsAreArabic = useMemo(() => {
-    if (!current) return false;
-    // Modes where the ANSWER options are Arabic ayahs
-    return ["continue", "previous", "next", "page_start", "page_end"].includes(current.mode);
+    if (!current || current.options.length === 0) return false;
+    // Detect by content: if the first option contains Arabic codepoints,
+    // treat all options as Arabic (RTL + Quran font). Otherwise it's Turkish.
+    return /[\u0600-\u06FF]/.test(current.options[0]);
   }, [current]);
 
   if (!ready && !done) {

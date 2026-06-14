@@ -19,6 +19,7 @@ export interface Question {
   arabicPrompt?: string; // primary arabic shown to user
   arabicPromptSecondary?: string; // secondary arabic (similar mode)
   promptCaption?: string; // optional caption above ayah cards (e.g. page number)
+  arabicOptions?: boolean; // whether the option text is Arabic (so RTL/Quran font)
   options: string[];
   correctIndex: number;
   explanation?: string;

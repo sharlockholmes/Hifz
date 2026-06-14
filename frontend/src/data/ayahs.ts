@@ -104,15 +104,57 @@ for (const [juz, list] of AYAHS_BY_JUZ.entries()) {
   JUZ_START_PAGE[juz] = Math.min(...list.map((a) => a.page));
 }
 
+// ---- Basmala detection ----
+// In the alquran.cloud Uthmani dataset only Fatiha 1:1 IS the Basmala —
+// for all other surahs the Basmala is not a separate ayah. Even so, we
+// detect by content so we're safe against future dataset changes.
+function stripHarakat(text: string): string {
+  return text.replace(/[\u064B-\u065F\u0670]/g, "");
+}
+
+export function isBasmala(text: string): boolean {
+  const c = stripHarakat(text);
+  return c.startsWith("بسم") && c.includes("الله") && c.includes("الرحم");
+}
+
+// All ayahs minus any whose content is the Basmala. Used as the primary
+// pool for question generation across every mode so we never train users
+// to recognise the repeated Basmala text.
+export const NON_BASMALA_AYAHS: Ayah[] = AYAHS.filter((a) => !isBasmala(a.arabic));
+
 // ---- Convenience surah-level helpers ----
 export function firstAyahOfSurah(surahNumber: number): Ayah | undefined {
   const list = AYAHS_BY_SURAH.get(surahNumber);
-  return list?.[0];
+  // Skip a leading Basmala if it ever appears as the first ayah (Fatiha 1:1).
+  return list?.find((a) => !isBasmala(a.arabic));
 }
 
 export function lastAyahOfSurah(surahNumber: number): Ayah | undefined {
   const list = AYAHS_BY_SURAH.get(surahNumber);
   return list?.[list.length - 1];
+}
+
+// First ayah of a page, skipping any Basmala leader on that page.
+export function firstAyahOfPage(page: number): Ayah | undefined {
+  const list = AYAHS_BY_PAGE.get(page);
+  return list?.find((a) => !isBasmala(a.arabic));
+}
+
+export function lastAyahOfPage(page: number): Ayah | undefined {
+  const list = AYAHS_BY_PAGE.get(page);
+  // Basmala never appears at the end of a page, but filter anyway for safety
+  for (let i = (list?.length ?? 0) - 1; i >= 0; i--) {
+    const a = list![i];
+    if (!isBasmala(a.arabic)) return a;
+  }
+  return undefined;
+}
+
+// Truncate an ayah to its first `maxWords` words for memorization-cue display.
+export function truncateAyahWords(text: string, maxWords = 7): string {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length <= maxWords) return text;
+  return words.slice(0, maxWords).join(" ") + " …";
 }
 
 export function pageWithinJuz(absolutePage: number, juz: number): number {
