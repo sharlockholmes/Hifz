@@ -1,20 +1,15 @@
-import { AYAHS, Ayah, SURAHS } from "@/src/data/ayahs";
+import {
+  AYAH_BY_ID,
+  AYAHS,
+  AYAHS_BY_JUZ,
+  AYAHS_BY_PAGE,
+  Ayah,
+  SURAHS,
+  firstAyahOfSurah,
+  lastAyahOfSurah as rawLastAyahOfSurah,
+  pageWithinJuz,
+} from "@/src/data/ayahs";
 import { Difficulty, Question, QuizMode } from "@/src/types";
-
-// Madinah Mushaf juz starting pages (1-indexed absolute Mushaf page).
-// Used to convert an absolute page → "X. Cüzün Y. Sayfası" relative pages
-// because Hifz students reason about page numbers inside a juz, not the
-// global 1-604 Mushaf index.
-const JUZ_START_PAGE: Record<number, number> = {
-  1: 1, 2: 22, 3: 42, 4: 62, 5: 82, 6: 102, 7: 121, 8: 142, 9: 162, 10: 182,
-  11: 201, 12: 222, 13: 242, 14: 262, 15: 282, 16: 302, 17: 322, 18: 342, 19: 362, 20: 382,
-  21: 402, 22: 422, 23: 442, 24: 462, 25: 482, 26: 502, 27: 522, 28: 542, 29: 562, 30: 582,
-};
-
-function pageWithinJuz(absolutePage: number, juz: number): number {
-  const start = JUZ_START_PAGE[juz] ?? 1;
-  return Math.max(1, absolutePage - start + 1);
-}
 
 function rand<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -47,69 +42,41 @@ function uid(): string {
 }
 
 function findAyah(id: string): Ayah | undefined {
-  return AYAHS.find((a) => a.id === id);
+  return AYAH_BY_ID.get(id);
 }
-
-// Page → ayahs map (deterministic ordering)
-function ayahsByPage(): Map<number, Ayah[]> {
-  const m = new Map<number, Ayah[]>();
-  for (const a of AYAHS) {
-    if (!m.has(a.page)) m.set(a.page, []);
-    m.get(a.page)!.push(a);
-  }
-  for (const [k, list] of m.entries()) {
-    list.sort((x, y) =>
-      x.surahNumber === y.surahNumber ? x.ayahNumber - y.ayahNumber : x.surahNumber - y.surahNumber,
-    );
-    m.set(k, list);
-  }
-  return m;
-}
-
-const PAGES_INDEX = ayahsByPage();
 
 function firstAyahOfPage(page: number): Ayah | undefined {
-  const list = PAGES_INDEX.get(page);
+  const list = AYAHS_BY_PAGE.get(page);
   return list?.[0];
 }
 
 function lastAyahOfPage(page: number): Ayah | undefined {
-  const list = PAGES_INDEX.get(page);
+  const list = AYAHS_BY_PAGE.get(page);
   return list?.[list.length - 1];
 }
 
-// ---- Surah-level helpers (used for Juz 30 page_start / page_end) ----
-function firstAyahOfSurah(surahNumber: number): Ayah | undefined {
-  return AYAHS.filter((a) => a.surahNumber === surahNumber).sort(
-    (a, b) => a.ayahNumber - b.ayahNumber,
-  )[0];
-}
-
+// Always returns the true final ayah of a surah; with the full dataset every
+// surah is complete, so we never need to gate by totalAyahs anymore.
 function lastAyahOfSurah(surahNumber: number): Ayah | undefined {
-  const last = AYAHS.filter((a) => a.surahNumber === surahNumber).sort(
-    (a, b) => b.ayahNumber - a.ayahNumber,
-  )[0];
-  if (!last) return undefined;
-  const meta = SURAHS.find((s) => s.number === surahNumber);
-  // Only return if the surah is complete in our dataset; otherwise the
-  // "last ayah" wouldn't actually be the true final ayah.
-  if (meta && last.ayahNumber !== meta.totalAyahs) return undefined;
-  return last;
+  return rawLastAyahOfSurah(surahNumber);
 }
 
-// Surahs in Juz 30 whose FIRST ayah exists in our dataset.
+// Surahs in Juz 30 whose FIRST ayah is in Juz 30 (used for Juz 30 page_start).
 const JUZ30_SURAH_STARTS: number[] = Array.from(
   new Set(
-    AYAHS.filter((a) => a.juz === 30 && a.ayahNumber === 1).map((a) => a.surahNumber),
+    SURAHS.filter((s) => firstAyahOfSurah(s.number)?.juz === 30).map((s) => s.number),
   ),
 );
 
-// Surahs in Juz 30 whose LAST ayah exists in our dataset.
+// Surahs in Juz 30 whose LAST ayah is in Juz 30 (used for Juz 30 page_end).
 const JUZ30_SURAH_ENDS: number[] = Array.from(
   new Set(
     SURAHS.filter((s) => lastAyahOfSurah(s.number)?.juz === 30).map((s) => s.number),
   ),
 );
+
+// All juzs that have at least one full page of data (always 1..30 with full dataset)
+const ALL_JUZS: number[] = Array.from(AYAHS_BY_JUZ.keys()).sort((a, b) => a - b);
 
 function surahName(n: number): string {
   return SURAHS.find((s) => s.number === n)?.name ?? "";
@@ -249,13 +216,10 @@ function genJuz(difficulty: Difficulty): Question {
 }
 
 function genPageStart(difficulty: Difficulty): Question | null {
-  // Find which juz numbers we can build a question for
-  const pages = Array.from(PAGES_INDEX.keys());
-  if (pages.length < 4) return null;
+  if (AYAHS_BY_PAGE.size < 4) return null;
 
   // Pick a juz that has data
-  const juzCandidates = Array.from(new Set(AYAHS.map((a) => a.juz)));
-  const juz = rand(juzCandidates);
+  const juz = rand(ALL_JUZS);
 
   // ---- Juz 30: SURAH-BASED logic ----
   if (juz === 30) {
@@ -309,8 +273,8 @@ function genPageStart(difficulty: Difficulty): Question | null {
   }
 
   // ---- Juz 1-29: PAGE-BASED logic (juz-relative page numbers) ----
-  // (kept for when we expand the dataset beyond Juz 30)
-  const juzPages = pages.filter((p) => firstAyahOfPage(p)?.juz === juz);
+  const juzAyahs = AYAHS_BY_JUZ.get(juz) || [];
+  const juzPages = Array.from(new Set(juzAyahs.map((a) => a.page)));
   if (juzPages.length < 4) return null;
   const askJuzPage = Math.random() < 0.7;
 
@@ -367,11 +331,8 @@ function genPageStart(difficulty: Difficulty): Question | null {
 }
 
 function genPageEnd(difficulty: Difficulty): Question | null {
-  const pages = Array.from(PAGES_INDEX.keys());
-  if (pages.length < 4) return null;
-
-  const juzCandidates = Array.from(new Set(AYAHS.map((a) => a.juz)));
-  const juz = rand(juzCandidates);
+  if (AYAHS_BY_PAGE.size < 4) return null;
+  const juz = rand(ALL_JUZS);
 
   // ---- Juz 30: SURAH-BASED logic ----
   if (juz === 30) {
@@ -421,7 +382,8 @@ function genPageEnd(difficulty: Difficulty): Question | null {
   }
 
   // ---- Juz 1-29: PAGE-BASED logic ----
-  const juzPages = pages.filter((p) => lastAyahOfPage(p)?.juz === juz);
+  const juzAyahs = AYAHS_BY_JUZ.get(juz) || [];
+  const juzPages = Array.from(new Set(juzAyahs.map((a) => a.page)));
   if (juzPages.length < 4) return null;
   const askJuzPage = Math.random() < 0.7;
 
