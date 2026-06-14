@@ -1,6 +1,21 @@
 import { AYAHS, Ayah, SURAHS } from "@/src/data/ayahs";
 import { Difficulty, Question, QuizMode } from "@/src/types";
 
+// Madinah Mushaf juz starting pages (1-indexed absolute Mushaf page).
+// Used to convert an absolute page → "X. Cüzün Y. Sayfası" relative pages
+// because Hifz students reason about page numbers inside a juz, not the
+// global 1-604 Mushaf index.
+const JUZ_START_PAGE: Record<number, number> = {
+  1: 1, 2: 22, 3: 42, 4: 62, 5: 82, 6: 102, 7: 121, 8: 142, 9: 162, 10: 182,
+  11: 201, 12: 222, 13: 242, 14: 262, 15: 282, 16: 302, 17: 322, 18: 342, 19: 362, 20: 382,
+  21: 402, 22: 422, 23: 442, 24: 462, 25: 482, 26: 502, 27: 522, 28: 542, 29: 562, 30: 582,
+};
+
+function pageWithinJuz(absolutePage: number, juz: number): number {
+  const start = JUZ_START_PAGE[juz] ?? 1;
+  return Math.max(1, absolutePage - start + 1);
+}
+
 function rand<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
@@ -207,16 +222,18 @@ function genPageStart(difficulty: Difficulty): Question | null {
   if (askJuzPage) {
     const page = rand(pages);
     const correctAyah = firstAyahOfPage(page)!;
-    const correct = { juz: correctAyah.juz, page };
+    const correctRel = pageWithinJuz(page, correctAyah.juz);
+    const correct = { juz: correctAyah.juz, page, rel: correctRel };
     const wrongPages = pickDistractors(pages, page, 3);
-    const distractors = wrongPages.map((p) => ({
-      juz: firstAyahOfPage(p)?.juz ?? correctAyah.juz,
-      page: p,
-    }));
+    const distractors = wrongPages.map((p) => {
+      const sample = firstAyahOfPage(p);
+      const j = sample?.juz ?? correctAyah.juz;
+      return { juz: j, page: p, rel: pageWithinJuz(p, j) };
+    });
     const { options, correctIndex } = buildOptions(
       correct,
       distractors,
-      (v) => `${v.juz}. Cüz — ${v.page}. Sayfa`,
+      (v) => `${v.juz}. Cüz — ${v.rel}. Sayfa`,
     );
     return {
       id: uid(),
@@ -227,14 +244,15 @@ function genPageStart(difficulty: Difficulty): Question | null {
       promptCaption: "SAYFA BAŞI AYETİ",
       options,
       correctIndex,
-      explanation: `${correctAyah.juz}. Cüz, ${page}. Sayfa — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
+      explanation: `${correctAyah.juz}. Cüz, ${correctRel}. Sayfa — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
       difficulty,
     };
   }
 
-  // Legacy variant: which verse starts page X
+  // Legacy variant: which verse starts the given (juz, page)
   const page = rand(pages);
   const correct = firstAyahOfPage(page)!;
+  const rel = pageWithinJuz(page, correct.juz);
   const otherFirsts = pages
     .filter((p) => p !== page)
     .map((p) => firstAyahOfPage(p)!)
@@ -254,11 +272,11 @@ function genPageStart(difficulty: Difficulty): Question | null {
     id: uid(),
     mode: "page_start",
     ayahId: correct.id,
-    prompt: `${correct.juz}. cüz, ${page}. sayfanın başlangıç ayeti hangisidir?`,
-    promptCaption: `${correct.juz}. CÜZ · SAYFA ${page}`,
+    prompt: `${correct.juz}. cüzün ${rel}. sayfasının başlangıç ayeti hangisidir?`,
+    promptCaption: `${correct.juz}. CÜZ · ${rel}. SAYFA`,
     options,
     correctIndex,
-    explanation: `Sayfa ${page} başı: ${correct.surahName} ${correct.ayahNumber}`,
+    explanation: `${correct.juz}. Cüz ${rel}. Sayfa başı: ${correct.surahName} ${correct.ayahNumber}`,
     difficulty,
   };
 }
@@ -273,16 +291,18 @@ function genPageEnd(difficulty: Difficulty): Question | null {
   if (askJuzPage) {
     const page = rand(pages);
     const correctAyah = lastAyahOfPage(page)!;
-    const correct = { juz: correctAyah.juz, page };
+    const correctRel = pageWithinJuz(page, correctAyah.juz);
+    const correct = { juz: correctAyah.juz, page, rel: correctRel };
     const wrongPages = pickDistractors(pages, page, 3);
-    const distractors = wrongPages.map((p) => ({
-      juz: lastAyahOfPage(p)?.juz ?? correctAyah.juz,
-      page: p,
-    }));
+    const distractors = wrongPages.map((p) => {
+      const sample = lastAyahOfPage(p);
+      const j = sample?.juz ?? correctAyah.juz;
+      return { juz: j, page: p, rel: pageWithinJuz(p, j) };
+    });
     const { options, correctIndex } = buildOptions(
       correct,
       distractors,
-      (v) => `${v.juz}. Cüz — ${v.page}. Sayfa`,
+      (v) => `${v.juz}. Cüz — ${v.rel}. Sayfa`,
     );
     return {
       id: uid(),
@@ -293,14 +313,15 @@ function genPageEnd(difficulty: Difficulty): Question | null {
       promptCaption: "SAYFA SONU AYETİ",
       options,
       correctIndex,
-      explanation: `${correctAyah.juz}. Cüz, ${page}. Sayfa — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
+      explanation: `${correctAyah.juz}. Cüz, ${correctRel}. Sayfa — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
       difficulty,
     };
   }
 
-  // Legacy variant: which verse ends page X
+  // Legacy variant: which verse ends the given (juz, page)
   const page = rand(pages);
   const correct = lastAyahOfPage(page)!;
+  const rel = pageWithinJuz(page, correct.juz);
   const otherLasts = pages
     .filter((p) => p !== page)
     .map((p) => lastAyahOfPage(p)!)
@@ -320,11 +341,11 @@ function genPageEnd(difficulty: Difficulty): Question | null {
     id: uid(),
     mode: "page_end",
     ayahId: correct.id,
-    prompt: `${correct.juz}. cüz, ${page}. sayfanın bitiş ayeti hangisidir?`,
-    promptCaption: `${correct.juz}. CÜZ · SAYFA ${page}`,
+    prompt: `${correct.juz}. cüzün ${rel}. sayfasının bitiş ayeti hangisidir?`,
+    promptCaption: `${correct.juz}. CÜZ · ${rel}. SAYFA`,
     options,
     correctIndex,
-    explanation: `Sayfa ${page} sonu: ${correct.surahName} ${correct.ayahNumber}`,
+    explanation: `${correct.juz}. Cüz ${rel}. Sayfa sonu: ${correct.surahName} ${correct.ayahNumber}`,
     difficulty,
   };
 }
