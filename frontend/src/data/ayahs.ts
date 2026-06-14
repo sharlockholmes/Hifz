@@ -47,6 +47,21 @@ interface RawData {
 
 const raw = quranData as RawData;
 
+// Strip Quranic recitation-aid annotations that don't render as proper
+// superscript glyphs across web fonts:
+//   • U+0610-U+061A — honorifics (sallallahu alayhi wa sallam, etc.)
+//   • U+06D6-U+06ED — small high marks (waqf jīm/mīm/lā/ṣ, end-of-ayah,
+//     start of rub el hizb, small high noon/zero/yeh/waw/seen, etc.)
+// KEEPS every essential mark a Hafiz needs:
+//   • U+064B-U+065F — fatha, kasra, damma, shadda, sukun, madd, etc.
+//   • U+0670       — dagger alif (ٰ)
+//   • U+0671       — alef wasla (ٱ)
+const QURANIC_ANNOTATION_RE = /[\u0610-\u061A\u06D6-\u06ED]/g;
+
+function cleanAyahText(text: string): string {
+  return text.replace(QURANIC_ANNOTATION_RE, "").replace(/\s+/g, " ").trim();
+}
+
 export const SURAHS: Surah[] = raw.surahs.map((s) => ({
   number: s.number,
   name: s.name,
@@ -63,7 +78,7 @@ export const AYAHS: Ayah[] = raw.ayahs.map((a) => ({
   surahNumber: a.s,
   surahName: SURAH_NAME_BY_NUM.get(a.s) || "",
   ayahNumber: a.a,
-  arabic: a.t,
+  arabic: cleanAyahText(a.t),
   juz: a.j,
   page: a.p,
 }));
