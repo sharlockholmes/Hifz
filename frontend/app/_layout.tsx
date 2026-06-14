@@ -15,6 +15,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ThemeProvider, useTheme } from "@/src/context/ThemeContext";
 import { useIconFonts } from "@/src/hooks/use-icon-fonts";
+import { useQuranFont } from "@/src/hooks/use-quran-font";
 
 // Keep the native splash visible from cold start until icon fonts register.
 // Required because @expo/vector-icons' componentDidMount fallback fires
@@ -79,7 +80,10 @@ function Background({ children }: { children: React.ReactNode }) {
 }
 
 export default function RootLayout() {
-  const [loaded, error] = useIconFonts();
+  const [iconsLoaded, iconsError] = useIconFonts();
+  const [arabicLoaded, arabicError] = useQuranFont();
+  const loaded = iconsLoaded && arabicLoaded;
+  const error = iconsError || arabicError;
 
   useEffect(() => {
     if (loaded || error) {

@@ -2,6 +2,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
 import { useTheme } from "@/src/context/ThemeContext";
+import { QURAN_FONT } from "@/src/hooks/use-quran-font";
 
 interface OptionButtonProps {
   label: string;
@@ -117,11 +118,14 @@ const styles = StyleSheet.create({
   },
   arabic: {
     flex: 1,
-    fontSize: 20,
-    lineHeight: 36,
+    fontFamily: QURAN_FONT,
+    fontSize: 24,
+    lineHeight: 44,
     textAlign: "right",
     writingDirection: "rtl",
-    fontWeight: "500",
+    paddingTop: 4,
+    paddingBottom: 2,
+    includeFontPadding: false,
   },
   icon: {
     marginLeft: 4,
