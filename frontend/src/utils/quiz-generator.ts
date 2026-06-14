@@ -199,15 +199,47 @@ function genJuz(difficulty: Difficulty): Question {
 function genPageStart(difficulty: Difficulty): Question | null {
   const pages = Array.from(PAGES_INDEX.keys());
   if (pages.length < 4) return null;
+
+  // 70% — Show a page-START verse, ask which juz+page it belongs to.
+  // 30% — Show "X. Cüz, Y. sayfa", ask which VERSE starts it. (legacy variant)
+  const askJuzPage = Math.random() < 0.7;
+
+  if (askJuzPage) {
+    const page = rand(pages);
+    const correctAyah = firstAyahOfPage(page)!;
+    const correct = { juz: correctAyah.juz, page };
+    const wrongPages = pickDistractors(pages, page, 3);
+    const distractors = wrongPages.map((p) => ({
+      juz: firstAyahOfPage(p)?.juz ?? correctAyah.juz,
+      page: p,
+    }));
+    const { options, correctIndex } = buildOptions(
+      correct,
+      distractors,
+      (v) => `${v.juz}. Cüz — ${v.page}. Sayfa`,
+    );
+    return {
+      id: uid(),
+      mode: "page_start",
+      ayahId: correctAyah.id,
+      prompt: "Bu ayet hangi cüzün hangi sayfasının başındadır?",
+      arabicPrompt: correctAyah.arabic,
+      promptCaption: "SAYFA BAŞI AYETİ",
+      options,
+      correctIndex,
+      explanation: `${correctAyah.juz}. Cüz, ${page}. Sayfa — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
+      difficulty,
+    };
+  }
+
+  // Legacy variant: which verse starts page X
   const page = rand(pages);
   const correct = firstAyahOfPage(page)!;
-  // Distractors: first ayahs of OTHER pages so the question stays sharp
   const otherFirsts = pages
     .filter((p) => p !== page)
     .map((p) => firstAyahOfPage(p)!)
     .filter(Boolean);
   const distractors = pickDistractors(otherFirsts, correct, 3, (a, b) => a.id === b.id);
-  // If we still don't have 3 distractors, fill from general ayahs
   while (distractors.length < 3) {
     const extra = pickDistractors(
       AYAHS,
@@ -222,8 +254,8 @@ function genPageStart(difficulty: Difficulty): Question | null {
     id: uid(),
     mode: "page_start",
     ayahId: correct.id,
-    prompt: `${page}. sayfanın başlangıç ayeti hangisidir?`,
-    promptCaption: `SAYFA ${page}`,
+    prompt: `${correct.juz}. cüz, ${page}. sayfanın başlangıç ayeti hangisidir?`,
+    promptCaption: `${correct.juz}. CÜZ · SAYFA ${page}`,
     options,
     correctIndex,
     explanation: `Sayfa ${page} başı: ${correct.surahName} ${correct.ayahNumber}`,
@@ -234,6 +266,39 @@ function genPageStart(difficulty: Difficulty): Question | null {
 function genPageEnd(difficulty: Difficulty): Question | null {
   const pages = Array.from(PAGES_INDEX.keys());
   if (pages.length < 4) return null;
+
+  // 70% — Show page-END verse, ask which juz+page. 30% — legacy variant.
+  const askJuzPage = Math.random() < 0.7;
+
+  if (askJuzPage) {
+    const page = rand(pages);
+    const correctAyah = lastAyahOfPage(page)!;
+    const correct = { juz: correctAyah.juz, page };
+    const wrongPages = pickDistractors(pages, page, 3);
+    const distractors = wrongPages.map((p) => ({
+      juz: lastAyahOfPage(p)?.juz ?? correctAyah.juz,
+      page: p,
+    }));
+    const { options, correctIndex } = buildOptions(
+      correct,
+      distractors,
+      (v) => `${v.juz}. Cüz — ${v.page}. Sayfa`,
+    );
+    return {
+      id: uid(),
+      mode: "page_end",
+      ayahId: correctAyah.id,
+      prompt: "Bu ayet hangi cüzün hangi sayfasının sonundadır?",
+      arabicPrompt: correctAyah.arabic,
+      promptCaption: "SAYFA SONU AYETİ",
+      options,
+      correctIndex,
+      explanation: `${correctAyah.juz}. Cüz, ${page}. Sayfa — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
+      difficulty,
+    };
+  }
+
+  // Legacy variant: which verse ends page X
   const page = rand(pages);
   const correct = lastAyahOfPage(page)!;
   const otherLasts = pages
@@ -255,8 +320,8 @@ function genPageEnd(difficulty: Difficulty): Question | null {
     id: uid(),
     mode: "page_end",
     ayahId: correct.id,
-    prompt: `${page}. sayfanın bitiş ayeti hangisidir?`,
-    promptCaption: `SAYFA ${page}`,
+    prompt: `${correct.juz}. cüz, ${page}. sayfanın bitiş ayeti hangisidir?`,
+    promptCaption: `${correct.juz}. CÜZ · SAYFA ${page}`,
     options,
     correctIndex,
     explanation: `Sayfa ${page} sonu: ${correct.surahName} ${correct.ayahNumber}`,
