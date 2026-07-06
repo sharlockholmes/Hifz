@@ -349,6 +349,7 @@ export default function ExamScreen() {
               label={opt}
               index={i}
               arabic={optionsAreArabic}
+              fontScale={settings.fontScale}
               selected={selected === i}
               correct={revealed && i === current.correctIndex}
               wrong={revealed && selected === i && i !== current.correctIndex}

@@ -13,6 +13,7 @@ import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { ArabicFontProvider } from "@/src/context/ArabicFontContext";
 import { ThemeProvider, useTheme } from "@/src/context/ThemeContext";
 import { useIconFonts } from "@/src/hooks/use-icon-fonts";
 import { useQuranFont } from "@/src/hooks/use-quran-font";
@@ -97,9 +98,11 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ThemeProvider>
-          <Background>
-            <RootStack />
-          </Background>
+          <ArabicFontProvider>
+            <Background>
+              <RootStack />
+            </Background>
+          </ArabicFontProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

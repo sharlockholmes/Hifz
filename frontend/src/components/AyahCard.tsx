@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 
+import { ArabicText } from "@/src/components/arabic/ArabicText";
 import { useTheme } from "@/src/context/ThemeContext";
-import { QURAN_FONT } from "@/src/hooks/use-quran-font";
 
 interface AyahCardProps {
   arabic: string;
@@ -13,23 +13,15 @@ interface AyahCardProps {
 /**
  * Mushaf-style ayah display.
  *
- * Typography rules — tuned for small mobile screens where harakat
- * (fatha/kasra/damma/shadda/madd/sukun/dagger-alif) tend to collide:
- *
- *  • Scheherazade New (SIL) — generous diacritic metrics by design.
- *  • Font size scales with the user's Settings preference but starts large
- *    (36px) so the marks are unambiguous even on a 360px-wide screen.
- *  • Line height = 2.4 × font size — generous vertical breathing room so
- *    shadda+fatha stacks never touch the line above.
- *  • letterSpacing stays at 0 — Arabic ligatures break with positive values.
- *  • Extra top/bottom padding so high marks (shadda+madda) don't clip the
- *    card's rounded border on rare wraps.
- *  • includeFontPadding:false — kills the Android extra leading that causes
- *    visible gaps inside an otherwise tightly-styled text container.
+ * All Arabic typography decisions live in the central `ArabicText` component
+ * (see `src/components/arabic/ArabicText.tsx`) and its typography tokens
+ * (`src/theme/typography.ts`). This card is intentionally a thin visual
+ * shell around it — the Amiri Quran font, waqf-mark shrinking, RTL,
+ * line-height and Android quirks are all handled centrally so every
+ * screen that renders Arabic behaves identically.
  */
 export function AyahCard({ arabic, caption, testID, fontScale = 1 }: AyahCardProps) {
   const { colors } = useTheme();
-  const size = Math.round(36 * fontScale);
   return (
     <View
       testID={testID}
@@ -45,19 +37,9 @@ export function AyahCard({ arabic, caption, testID, fontScale = 1 }: AyahCardPro
       {caption ? (
         <Text style={[styles.caption, { color: colors.textSecondary }]}>{caption}</Text>
       ) : null}
-      <Text
-        allowFontScaling={false}
-        style={[
-          styles.arabic,
-          {
-            color: colors.textPrimary,
-            fontSize: size,
-            lineHeight: Math.round(size * 2.4),
-          },
-        ]}
-      >
+      <ArabicText variant="ayah" scale={fontScale} color={colors.textPrimary}>
         {arabic}
-      </Text>
+      </ArabicText>
     </View>
   );
 }
@@ -80,15 +62,6 @@ const styles = StyleSheet.create({
     bottom: 18,
     width: 4,
     borderRadius: 2,
-  },
-  arabic: {
-    fontFamily: QURAN_FONT,
-    textAlign: "center",
-    writingDirection: "rtl",
-    letterSpacing: 0,
-    paddingTop: 8,
-    paddingBottom: 6,
-    includeFontPadding: false,
   },
   caption: {
     fontSize: 11,

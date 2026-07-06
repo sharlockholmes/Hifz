@@ -1,0 +1,1 @@
+export { ArabicText } from "./ArabicText";

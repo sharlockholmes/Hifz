@@ -1,8 +1,8 @@
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
+import { ArabicText } from "@/src/components/arabic/ArabicText";
 import { useTheme } from "@/src/context/ThemeContext";
-import { QURAN_FONT } from "@/src/hooks/use-quran-font";
 
 interface OptionButtonProps {
   label: string;
@@ -14,6 +14,8 @@ interface OptionButtonProps {
   disabled?: boolean;
   onPress: () => void;
   testID?: string;
+  /** User font-size preference passthrough for Arabic labels. */
+  fontScale?: number;
 }
 
 const LETTERS = ["A", "B", "C", "D", "E"];
@@ -28,6 +30,7 @@ export function OptionButton({
   disabled,
   onPress,
   testID,
+  fontScale = 1,
 }: OptionButtonProps) {
   const { colors } = useTheme();
 
@@ -71,15 +74,25 @@ export function OptionButton({
       >
         <Text style={[styles.letterText, { color: colors.textPrimary }]}>{LETTERS[index] || ""}</Text>
       </View>
-      <Text
-        style={[
-          arabic ? styles.arabic : styles.latin,
-          { color: colors.textPrimary },
-        ]}
-        numberOfLines={arabic ? 3 : 4}
-      >
-        {label}
-      </Text>
+      {arabic ? (
+        <View style={styles.arabicWrap}>
+          <ArabicText
+            variant="option"
+            scale={fontScale}
+            color={colors.textPrimary}
+            numberOfLines={3}
+          >
+            {label}
+          </ArabicText>
+        </View>
+      ) : (
+        <Text
+          style={[styles.latin, { color: colors.textPrimary }]}
+          numberOfLines={4}
+        >
+          {label}
+        </Text>
+      )}
       {correct ? (
         <Ionicons name="checkmark-circle" size={22} color={colors.success} style={styles.icon} />
       ) : wrong ? (
@@ -116,17 +129,8 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     lineHeight: 22,
   },
-  arabic: {
+  arabicWrap: {
     flex: 1,
-    fontFamily: QURAN_FONT,
-    fontSize: 26,
-    lineHeight: 56,
-    textAlign: "right",
-    writingDirection: "rtl",
-    letterSpacing: 0,
-    paddingTop: 6,
-    paddingBottom: 4,
-    includeFontPadding: false,
   },
   icon: {
     marginLeft: 4,
