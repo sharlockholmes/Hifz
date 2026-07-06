@@ -1,20 +1,20 @@
 import {
   AYAH_BY_ID,
-  AYAHS,
+  Ayah,
   AYAHS_BY_JUZ,
   AYAHS_BY_PAGE,
-  Ayah,
+  isBasmala,
   NON_BASMALA_AYAHS,
   SURAHS,
   firstAyahOfPage as rawFirstAyahOfPage,
   firstAyahOfSurah,
-  isBasmala,
   lastAyahOfPage as rawLastAyahOfPage,
   lastAyahOfSurah as rawLastAyahOfSurah,
   pageWithinJuz,
   truncateAyahWords,
 } from "@/src/data/ayahs";
 import { Difficulty, Question, QuizMode } from "@/src/types";
+import { AyahScope, allQuranScope } from "@/src/utils/memorization-range";
 
 function rand<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -58,8 +58,6 @@ function lastAyahOfPage(page: number): Ayah | undefined {
   return rawLastAyahOfPage(page);
 }
 
-// Always returns the true final ayah of a surah; with the full dataset every
-// surah is complete, so we never need to gate by totalAyahs anymore.
 function lastAyahOfSurah(surahNumber: number): Ayah | undefined {
   return rawLastAyahOfSurah(surahNumber);
 }
@@ -77,9 +75,6 @@ const JUZ30_SURAH_ENDS: number[] = Array.from(
     SURAHS.filter((s) => lastAyahOfSurah(s.number)?.juz === 30).map((s) => s.number),
   ),
 );
-
-// All juzs that have at least one full page of data (always 1..30 with full dataset)
-const ALL_JUZS: number[] = Array.from(AYAHS_BY_JUZ.keys()).sort((a, b) => a - b);
 
 function surahName(n: number): string {
   return SURAHS.find((s) => s.number === n)?.name ?? "";
@@ -102,15 +97,42 @@ export function questionKey(q: Question): string {
   return `${q.mode}:${q.ayahId}${q.ayahIdSecondary ? `+${q.ayahIdSecondary}` : ""}:${q.options[q.correctIndex]}`;
 }
 
-// ---- Individual mode generators ----
-function genContinue(difficulty: Difficulty): Question {
-  const ayah = rand(NON_BASMALA_AYAHS.filter((a) => a.arabic.split(" ").length >= 2));
+// ---- Scope helpers ----
+// When the user restricts the memorization range, we still want distractor
+// options to feel Quran-shaped, so distractors are drawn from the scope
+// first and only fall back to the whole Quran if the scope is too tight.
+function poolWithFallback<T>(primary: T[], fallback: T[], min: number): T[] {
+  if (primary.length >= min) return primary;
+  const seen = new Set(primary);
+  const merged: T[] = [...primary];
+  for (const x of fallback) {
+    if (!seen.has(x)) {
+      merged.push(x);
+      seen.add(x);
+    }
+  }
+  return merged;
+}
+
+// ---- Individual mode generators (scope-aware) ----
+function genContinue(scope: AyahScope, difficulty: Difficulty): Question | null {
+  const cand = scope.ayahs.filter((a) => a.arabic.split(" ").length >= 2);
+  if (cand.length === 0) return null;
+  const ayah = rand(cand);
   const { shown, hidden } = splitArabicPrompt(ayah);
-  const distractorPool = NON_BASMALA_AYAHS.filter((x) => x.id !== ayah.id).map((x) => {
+
+  const scopeTails = scope.ayahs
+    .filter((x) => x.id !== ayah.id)
+    .map((x) => {
+      const parts = x.arabic.split(" ");
+      return parts.slice(Math.max(1, Math.floor(parts.length / 2))).join(" ");
+    });
+  const globalTails = NON_BASMALA_AYAHS.filter((x) => x.id !== ayah.id).map((x) => {
     const parts = x.arabic.split(" ");
     return parts.slice(Math.max(1, Math.floor(parts.length / 2))).join(" ");
   });
-  const distractors = pickDistractors(distractorPool, hidden, 3);
+  const pool = poolWithFallback(scopeTails, globalTails, 4);
+  const distractors = pickDistractors(pool, hidden, 3);
   const { options, correctIndex } = buildOptions(hidden, distractors, (v) => v);
   return {
     id: uid(),
@@ -126,21 +148,18 @@ function genContinue(difficulty: Difficulty): Question {
   };
 }
 
-function genPrevious(difficulty: Difficulty): Question | null {
-  // Both the source ayah AND its previous must be non-Basmala
-  const candidates = NON_BASMALA_AYAHS.filter((a) => {
+function genPrevious(scope: AyahScope, difficulty: Difficulty): Question | null {
+  const candidates = scope.ayahs.filter((a) => {
     const prev = findAyah(`${a.surahNumber}:${a.ayahNumber - 1}`);
     return prev && !isBasmala(prev.arabic);
   });
   if (candidates.length === 0) return null;
   const ayah = rand(candidates);
   const previous = findAyah(`${ayah.surahNumber}:${ayah.ayahNumber - 1}`)!;
-  const distractors = pickDistractors(
-    NON_BASMALA_AYAHS.filter((x) => x.id !== previous.id),
-    previous,
-    3,
-    (a, b) => a.id === b.id,
-  );
+  const scopePool = scope.ayahs.filter((x) => x.id !== previous.id);
+  const globalPool = NON_BASMALA_AYAHS.filter((x) => x.id !== previous.id);
+  const pool = poolWithFallback(scopePool, globalPool, 4);
+  const distractors = pickDistractors(pool, previous, 3, (a, b) => a.id === b.id);
   const { options, correctIndex } = buildOptions(previous, distractors, (v) => v.arabic);
   return {
     id: uid(),
@@ -156,20 +175,18 @@ function genPrevious(difficulty: Difficulty): Question | null {
   };
 }
 
-function genNext(difficulty: Difficulty): Question | null {
-  const candidates = NON_BASMALA_AYAHS.filter((a) => {
+function genNext(scope: AyahScope, difficulty: Difficulty): Question | null {
+  const candidates = scope.ayahs.filter((a) => {
     const nx = findAyah(`${a.surahNumber}:${a.ayahNumber + 1}`);
     return nx && !isBasmala(nx.arabic);
   });
   if (candidates.length === 0) return null;
   const ayah = rand(candidates);
   const next = findAyah(`${ayah.surahNumber}:${ayah.ayahNumber + 1}`)!;
-  const distractors = pickDistractors(
-    NON_BASMALA_AYAHS.filter((x) => x.id !== next.id),
-    next,
-    3,
-    (a, b) => a.id === b.id,
-  );
+  const scopePool = scope.ayahs.filter((x) => x.id !== next.id);
+  const globalPool = NON_BASMALA_AYAHS.filter((x) => x.id !== next.id);
+  const pool = poolWithFallback(scopePool, globalPool, 4);
+  const distractors = pickDistractors(pool, next, 3, (a, b) => a.id === b.id);
   const { options, correctIndex } = buildOptions(next, distractors, (v) => v.arabic);
   return {
     id: uid(),
@@ -185,11 +202,18 @@ function genNext(difficulty: Difficulty): Question | null {
   };
 }
 
-function genSurah(difficulty: Difficulty): Question {
-  const ayah = rand(NON_BASMALA_AYAHS);
+function genSurah(scope: AyahScope, difficulty: Difficulty): Question | null {
+  if (scope.ayahs.length === 0) return null;
+  const ayah = rand(scope.ayahs);
   const correct = SURAHS.find((s) => s.number === ayah.surahNumber)!;
-  const distractors = pickDistractors(SURAHS, correct, 3, (a, b) => a.number === b.number);
-  // Surah name only — NO verse counts, NO Arabic in parentheses (per user request)
+  // If the scope covers only a handful of surahs, use them as the primary
+  // distractor pool — feels more focused. Fall back to the full list of
+  // surahs when we can't form 4 distinct options.
+  const scopeSurahs = scope.surahs
+    .map((n) => SURAHS.find((s) => s.number === n)!)
+    .filter(Boolean);
+  const pool = poolWithFallback(scopeSurahs, SURAHS, 4);
+  const distractors = pickDistractors(pool, correct, 3, (a, b) => a.number === b.number);
   const { options, correctIndex } = buildOptions(correct, distractors, (v) => v.name);
   return {
     id: uid(),
@@ -205,11 +229,14 @@ function genSurah(difficulty: Difficulty): Question {
   };
 }
 
-function genJuz(difficulty: Difficulty): Question {
-  const ayah = rand(NON_BASMALA_AYAHS);
+function genJuz(scope: AyahScope, difficulty: Difficulty): Question | null {
+  if (scope.ayahs.length === 0) return null;
+  const ayah = rand(scope.ayahs);
   const correct = ayah.juz;
-  const allJuz = Array.from({ length: 30 }, (_, i) => i + 1);
-  const distractors = pickDistractors(allJuz, correct, 3);
+  // Distractor pool: prefer scope juzs when there are enough of them,
+  // otherwise use all 30 so the four options are always distinct.
+  const pool = poolWithFallback(scope.juzs, Array.from({ length: 30 }, (_, i) => i + 1), 4);
+  const distractors = pickDistractors(pool, correct, 3);
   const { options, correctIndex } = buildOptions(correct, distractors, (v) => `${v}. Cüz`);
   return {
     id: uid(),
@@ -225,79 +252,36 @@ function genJuz(difficulty: Difficulty): Question {
   };
 }
 
-function genPageStart(difficulty: Difficulty): Question | null {
+// ---------- page_start ----------
+function genPageStart(scope: AyahScope, difficulty: Difficulty): Question | null {
   if (AYAHS_BY_PAGE.size < 4) return null;
 
-  // Pick a juz that has data
-  const juz = rand(ALL_JUZS);
-
-  // ---- Juz 30: SURAH-BASED logic ----
-  if (juz === 30) {
-    if (JUZ30_SURAH_STARTS.length < 4) {
-      // Not enough surahs to make a 4-option question — fall through
-      return null;
-    }
-    const askJuzSurah = Math.random() < 0.7;
-
-    if (askJuzSurah) {
-      // Primary: show first ayah of a surah → ask which surah
-      const correctSurah = rand(JUZ30_SURAH_STARTS);
-      const correctAyah = firstAyahOfSurah(correctSurah)!;
-      const distractorSurahs = pickDistractors(JUZ30_SURAH_STARTS, correctSurah, 3);
-      const { options, correctIndex } = buildOptions(
-        correctSurah,
-        distractorSurahs,
-        (n) => `${surahName(n)} Suresi`,
-      );
-      return {
-        id: uid(),
-        mode: "page_start",
-        ayahId: correctAyah.id,
-        prompt: "Bu ayet hangi surenin başıdır?",
-        arabicPrompt: truncateAyahWords(correctAyah.arabic, 7),
-        promptCaption: "SURE BAŞI AYETİ",
-        options,
-        correctIndex,
-        explanation: `${surahName(correctSurah)} Suresi'nin ilk ayeti`,
-        difficulty,
-      };
-    }
-
-    // Legacy: show "X Suresi" → which Arabic ayah starts it?
-    const correctSurah = rand(JUZ30_SURAH_STARTS);
-    const correct = firstAyahOfSurah(correctSurah)!;
-    const distractorSurahs = pickDistractors(JUZ30_SURAH_STARTS, correctSurah, 3);
-    const distractors = distractorSurahs.map((n) => firstAyahOfSurah(n)!).filter(Boolean);
-    const { options, correctIndex } = buildOptions(
-      correct,
-      distractors,
-      (v) => truncateAyahWords(v.arabic, 7),
-    );
-    return {
-      id: uid(),
-      mode: "page_start",
-      ayahId: correct.id,
-      prompt: `${surahName(correctSurah)} Suresi'nin başlangıç ayeti hangisidir?`,
-      promptCaption: `${surahName(correctSurah).toUpperCase()} SURESİ`,
-      options,
-      correctIndex,
-      explanation: `${surahName(correctSurah)} Suresi başı`,
-      difficulty,
-    };
+  // When scope is All-Quran, keep original juz-random behaviour so the
+  // Juz 30 surah-based branch still surfaces sometimes.
+  if (scope.isAll) {
+    const juz = rand(scope.juzs);
+    if (juz === 30) return genPageStartJuz30Surahs(difficulty);
+    return genPageStartJuzPages(juz, difficulty);
   }
 
-  // ---- Juz 1-29: PAGE-BASED logic (juz-relative page numbers) ----
-  const juzAyahs = AYAHS_BY_JUZ.get(juz) || [];
-  const juzPages = Array.from(new Set(juzAyahs.map((a) => a.page)));
-  if (juzPages.length < 4) return null;
-  const askJuzPage = Math.random() < 0.7;
+  // Scoped mode: always treat as page-based, regardless of juz. This is
+  // what a hifz student wants — "which page starts with this ayah in my
+  // last 5 pages?" — never "which surah?".
+  return genPageStartFromPages(scope, difficulty);
+}
 
-  if (askJuzPage) {
-    const page = rand(juzPages);
-    const correctAyah = firstAyahOfPage(page)!;
+function genPageStartFromPages(scope: AyahScope, difficulty: Difficulty): Question | null {
+  const pages = scope.pages;
+  if (pages.length < 2) return null;
+  const askByAyah = Math.random() < 0.7;
+
+  if (askByAyah) {
+    const page = rand(pages);
+    const correctAyah = firstAyahOfPage(page);
+    if (!correctAyah) return null;
     const correctRel = pageWithinJuz(page, correctAyah.juz);
     const correct = { juz: correctAyah.juz, page, rel: correctRel };
-    const wrongPages = pickDistractors(juzPages, page, 3);
+    const wrongPages = pickDistractors(pages, page, 3);
     const distractors = wrongPages.map((p) => {
       const sample = firstAyahOfPage(p);
       const j = sample?.juz ?? correctAyah.juz;
@@ -322,10 +306,11 @@ function genPageStart(difficulty: Difficulty): Question | null {
     };
   }
 
-  const page = rand(juzPages);
-  const correct = firstAyahOfPage(page)!;
+  const page = rand(pages);
+  const correct = firstAyahOfPage(page);
+  if (!correct) return null;
   const rel = pageWithinJuz(page, correct.juz);
-  const otherFirsts = juzPages
+  const otherFirsts = pages
     .filter((p) => p !== page)
     .map((p) => firstAyahOfPage(p)!)
     .filter(Boolean);
@@ -348,73 +333,96 @@ function genPageStart(difficulty: Difficulty): Question | null {
   };
 }
 
-function genPageEnd(difficulty: Difficulty): Question | null {
-  if (AYAHS_BY_PAGE.size < 4) return null;
-  const juz = rand(ALL_JUZS);
+function genPageStartJuz30Surahs(difficulty: Difficulty): Question | null {
+  if (JUZ30_SURAH_STARTS.length < 4) return null;
+  const askJuzSurah = Math.random() < 0.7;
 
-  // ---- Juz 30: SURAH-BASED logic ----
-  if (juz === 30) {
-    if (JUZ30_SURAH_ENDS.length < 4) return null;
-    const askJuzSurah = Math.random() < 0.7;
-
-    if (askJuzSurah) {
-      const correctSurah = rand(JUZ30_SURAH_ENDS);
-      const correctAyah = lastAyahOfSurah(correctSurah)!;
-      const distractorSurahs = pickDistractors(JUZ30_SURAH_ENDS, correctSurah, 3);
-      const { options, correctIndex } = buildOptions(
-        correctSurah,
-        distractorSurahs,
-        (n) => `${surahName(n)} Suresi`,
-      );
-      return {
-        id: uid(),
-        mode: "page_end",
-        ayahId: correctAyah.id,
-        prompt: "Bu ayet hangi surenin son ayetidir?",
-        arabicPrompt: truncateAyahWords(correctAyah.arabic, 7),
-        promptCaption: "SURE SONU AYETİ",
-        options,
-        correctIndex,
-        explanation: `${surahName(correctSurah)} Suresi'nin son ayeti`,
-        difficulty,
-      };
-    }
-
-    // Legacy: show "X Suresi" → which Arabic ayah ends it?
-    const correctSurah = rand(JUZ30_SURAH_ENDS);
-    const correct = lastAyahOfSurah(correctSurah)!;
-    const distractorSurahs = pickDistractors(JUZ30_SURAH_ENDS, correctSurah, 3);
-    const distractors = distractorSurahs.map((n) => lastAyahOfSurah(n)!).filter(Boolean);
+  if (askJuzSurah) {
+    const correctSurah = rand(JUZ30_SURAH_STARTS);
+    const correctAyah = firstAyahOfSurah(correctSurah)!;
+    const distractorSurahs = pickDistractors(JUZ30_SURAH_STARTS, correctSurah, 3);
     const { options, correctIndex } = buildOptions(
-      correct,
-      distractors,
-      (v) => truncateAyahWords(v.arabic, 7),
+      correctSurah,
+      distractorSurahs,
+      (n) => `${surahName(n)} Suresi`,
     );
     return {
       id: uid(),
-      mode: "page_end",
-      ayahId: correct.id,
-      prompt: `${surahName(correctSurah)} Suresi'nin son ayeti hangisidir?`,
-      promptCaption: `${surahName(correctSurah).toUpperCase()} SURESİ`,
+      mode: "page_start",
+      ayahId: correctAyah.id,
+      prompt: "Bu ayet hangi surenin başıdır?",
+      arabicPrompt: truncateAyahWords(correctAyah.arabic, 7),
+      promptCaption: "SURE BAŞI AYETİ",
       options,
       correctIndex,
-      explanation: `${surahName(correctSurah)} Suresi sonu`,
+      explanation: `${surahName(correctSurah)} Suresi'nin ilk ayeti`,
       difficulty,
     };
   }
 
-  // ---- Juz 1-29: PAGE-BASED logic ----
+  const correctSurah = rand(JUZ30_SURAH_STARTS);
+  const correct = firstAyahOfSurah(correctSurah)!;
+  const distractorSurahs = pickDistractors(JUZ30_SURAH_STARTS, correctSurah, 3);
+  const distractors = distractorSurahs.map((n) => firstAyahOfSurah(n)!).filter(Boolean);
+  const { options, correctIndex } = buildOptions(
+    correct,
+    distractors,
+    (v) => truncateAyahWords(v.arabic, 7),
+  );
+  return {
+    id: uid(),
+    mode: "page_start",
+    ayahId: correct.id,
+    prompt: `${surahName(correctSurah)} Suresi'nin başlangıç ayeti hangisidir?`,
+    promptCaption: `${surahName(correctSurah).toUpperCase()} SURESİ`,
+    options,
+    correctIndex,
+    explanation: `${surahName(correctSurah)} Suresi başı`,
+    difficulty,
+  };
+}
+
+function genPageStartJuzPages(juz: number, difficulty: Difficulty): Question | null {
   const juzAyahs = AYAHS_BY_JUZ.get(juz) || [];
   const juzPages = Array.from(new Set(juzAyahs.map((a) => a.page)));
   if (juzPages.length < 4) return null;
-  const askJuzPage = Math.random() < 0.7;
+  const scope: AyahScope = {
+    isAll: false,
+    ayahs: juzAyahs.filter((a) => !isBasmala(a.arabic)),
+    pages: juzPages,
+    juzs: [juz],
+    surahs: Array.from(new Set(juzAyahs.map((a) => a.surahNumber))),
+    label: `${juz}. Cüz`,
+    description: `${juz}. Cüz`,
+  };
+  return genPageStartFromPages(scope, difficulty);
+}
 
-  if (askJuzPage) {
-    const page = rand(juzPages);
-    const correctAyah = lastAyahOfPage(page)!;
+// ---------- page_end ----------
+function genPageEnd(scope: AyahScope, difficulty: Difficulty): Question | null {
+  if (AYAHS_BY_PAGE.size < 4) return null;
+
+  if (scope.isAll) {
+    const juz = rand(scope.juzs);
+    if (juz === 30) return genPageEndJuz30Surahs(difficulty);
+    return genPageEndJuzPages(juz, difficulty);
+  }
+
+  return genPageEndFromPages(scope, difficulty);
+}
+
+function genPageEndFromPages(scope: AyahScope, difficulty: Difficulty): Question | null {
+  const pages = scope.pages;
+  if (pages.length < 2) return null;
+  const askByAyah = Math.random() < 0.7;
+
+  if (askByAyah) {
+    const page = rand(pages);
+    const correctAyah = lastAyahOfPage(page);
+    if (!correctAyah) return null;
     const correctRel = pageWithinJuz(page, correctAyah.juz);
     const correct = { juz: correctAyah.juz, page, rel: correctRel };
-    const wrongPages = pickDistractors(juzPages, page, 3);
+    const wrongPages = pickDistractors(pages, page, 3);
     const distractors = wrongPages.map((p) => {
       const sample = lastAyahOfPage(p);
       const j = sample?.juz ?? correctAyah.juz;
@@ -439,10 +447,11 @@ function genPageEnd(difficulty: Difficulty): Question | null {
     };
   }
 
-  const page = rand(juzPages);
-  const correct = lastAyahOfPage(page)!;
+  const page = rand(pages);
+  const correct = lastAyahOfPage(page);
+  if (!correct) return null;
   const rel = pageWithinJuz(page, correct.juz);
-  const otherLasts = juzPages
+  const otherLasts = pages
     .filter((p) => p !== page)
     .map((p) => lastAyahOfPage(p)!)
     .filter(Boolean);
@@ -465,27 +474,99 @@ function genPageEnd(difficulty: Difficulty): Question | null {
   };
 }
 
-function surahNameOf(ayah: Ayah): string {
-  return ayah.surahName;
+function genPageEndJuz30Surahs(difficulty: Difficulty): Question | null {
+  if (JUZ30_SURAH_ENDS.length < 4) return null;
+  const askJuzSurah = Math.random() < 0.7;
+
+  if (askJuzSurah) {
+    const correctSurah = rand(JUZ30_SURAH_ENDS);
+    const correctAyah = lastAyahOfSurah(correctSurah)!;
+    const distractorSurahs = pickDistractors(JUZ30_SURAH_ENDS, correctSurah, 3);
+    const { options, correctIndex } = buildOptions(
+      correctSurah,
+      distractorSurahs,
+      (n) => `${surahName(n)} Suresi`,
+    );
+    return {
+      id: uid(),
+      mode: "page_end",
+      ayahId: correctAyah.id,
+      prompt: "Bu ayet hangi surenin son ayetidir?",
+      arabicPrompt: truncateAyahWords(correctAyah.arabic, 7),
+      promptCaption: "SURE SONU AYETİ",
+      options,
+      correctIndex,
+      explanation: `${surahName(correctSurah)} Suresi'nin son ayeti`,
+      difficulty,
+    };
+  }
+
+  const correctSurah = rand(JUZ30_SURAH_ENDS);
+  const correct = lastAyahOfSurah(correctSurah)!;
+  const distractorSurahs = pickDistractors(JUZ30_SURAH_ENDS, correctSurah, 3);
+  const distractors = distractorSurahs.map((n) => lastAyahOfSurah(n)!).filter(Boolean);
+  const { options, correctIndex } = buildOptions(
+    correct,
+    distractors,
+    (v) => truncateAyahWords(v.arabic, 7),
+  );
+  return {
+    id: uid(),
+    mode: "page_end",
+    ayahId: correct.id,
+    prompt: `${surahName(correctSurah)} Suresi'nin son ayeti hangisidir?`,
+    promptCaption: `${surahName(correctSurah).toUpperCase()} SURESİ`,
+    options,
+    correctIndex,
+    explanation: `${surahName(correctSurah)} Suresi sonu`,
+    difficulty,
+  };
 }
 
-function genSimilar(difficulty: Difficulty): Question | null {
-  // Pick two distinct ayahs from DIFFERENT surahs so the answer pair is meaningful.
-  // Use the Basmala-filtered pool so we never train on Basmala recognition.
-  const surahsWithAyahs = Array.from(new Set(NON_BASMALA_AYAHS.map((a) => a.surahNumber)));
-  if (surahsWithAyahs.length < 4) return null;
-  const [sA, sB] = shuffle(surahsWithAyahs).slice(0, 2);
-  const ayahA = rand(NON_BASMALA_AYAHS.filter((a) => a.surahNumber === sA));
-  const ayahB = rand(NON_BASMALA_AYAHS.filter((a) => a.surahNumber === sB));
+function genPageEndJuzPages(juz: number, difficulty: Difficulty): Question | null {
+  const juzAyahs = AYAHS_BY_JUZ.get(juz) || [];
+  const juzPages = Array.from(new Set(juzAyahs.map((a) => a.page)));
+  if (juzPages.length < 4) return null;
+  const scope: AyahScope = {
+    isAll: false,
+    ayahs: juzAyahs.filter((a) => !isBasmala(a.arabic)),
+    pages: juzPages,
+    juzs: [juz],
+    surahs: Array.from(new Set(juzAyahs.map((a) => a.surahNumber))),
+    label: `${juz}. Cüz`,
+    description: `${juz}. Cüz`,
+  };
+  return genPageEndFromPages(scope, difficulty);
+}
 
-  const correctPair: [string, string] = [surahNameOf(ayahA), surahNameOf(ayahB)];
+// ---------- similar ----------
+function genSimilar(scope: AyahScope, difficulty: Difficulty): Question | null {
+  const surahsWithAyahs = scope.surahs;
+  // Similar-ayahs mode is inherently about *two different surahs*, so if the
+  // scope only covers one surah we widen to full Quran for the pair. This
+  // keeps the mode useful for very tight ranges.
+  const workingSurahs = surahsWithAyahs.length >= 2
+    ? surahsWithAyahs
+    : Array.from(new Set(NON_BASMALA_AYAHS.map((a) => a.surahNumber)));
+  if (workingSurahs.length < 4) {
+    if (workingSurahs.length < 2) return null;
+    // fewer than 4 surahs still lets us try — buildOptions will just
+    // return a shorter option list.
+  }
+  const [sA, sB] = shuffle(workingSurahs).slice(0, 2);
+
+  const poolA = scope.ayahs.filter((a) => a.surahNumber === sA);
+  const poolB = scope.ayahs.filter((a) => a.surahNumber === sB);
+  const ayahA = poolA.length > 0 ? rand(poolA) : rand(NON_BASMALA_AYAHS.filter((a) => a.surahNumber === sA));
+  const ayahB = poolB.length > 0 ? rand(poolB) : rand(NON_BASMALA_AYAHS.filter((a) => a.surahNumber === sB));
+
+  const correctPair: [string, string] = [ayahA.surahName, ayahB.surahName];
   const pairKey = correctPair.join("|");
 
-  // Random wrong pairs from other surahs
   const wrongPairs = new Set<string>();
   let safety = 30;
   while (wrongPairs.size < 3 && safety-- > 0) {
-    const [a, b] = shuffle(surahsWithAyahs).slice(0, 2);
+    const [a, b] = shuffle(workingSurahs).slice(0, 2);
     const aN = SURAHS.find((s) => s.number === a)?.name;
     const bN = SURAHS.find((s) => s.number === b)?.name;
     if (!aN || !bN) continue;
@@ -518,50 +599,55 @@ function genSimilar(difficulty: Difficulty): Question | null {
 }
 
 // ---- Public API ----
-export function generateQuestion(mode: QuizMode, difficulty: Difficulty = "medium"): Question {
+export function generateQuestion(
+  mode: QuizMode,
+  difficulty: Difficulty = "medium",
+  scope: AyahScope = allQuranScope(),
+): Question {
   let q: Question | null = null;
   switch (mode) {
     case "continue":
-      q = genContinue(difficulty);
+      q = genContinue(scope, difficulty);
       break;
     case "previous":
-      q = genPrevious(difficulty);
+      q = genPrevious(scope, difficulty);
       break;
     case "next":
-      q = genNext(difficulty);
+      q = genNext(scope, difficulty);
       break;
     case "surah":
-      q = genSurah(difficulty);
+      q = genSurah(scope, difficulty);
       break;
     case "juz":
-      q = genJuz(difficulty);
+      q = genJuz(scope, difficulty);
       break;
     case "page_start":
-      q = genPageStart(difficulty);
+      q = genPageStart(scope, difficulty);
       break;
     case "page_end":
-      q = genPageEnd(difficulty);
+      q = genPageEnd(scope, difficulty);
       break;
     case "similar":
-      q = genSimilar(difficulty);
+      q = genSimilar(scope, difficulty);
       break;
   }
-  // Fall back to "continue" if a mode failed (very unlikely with our dataset)
-  return q ?? genContinue(difficulty);
+  // If a mode failed entirely (very small scope), fall through modes in
+  // order of tolerance. If everything fails, fall back to full-quran
+  // continue so we always return *something*.
+  if (!q) {
+    q = genContinue(scope, difficulty)
+      || genSurah(scope, difficulty)
+      || genContinue(allQuranScope(), difficulty)!;
+  }
+  return q;
 }
 
-/**
- * Generate a quiz of `count` questions for `mode`.
- * Avoids repeating questions whose keys are in `avoidKeys` (recent history),
- * and also avoids duplicates within the same session.
- * If the mode has fewer unique questions than `count`, returns the maximum
- * unique set possible — never loops forever.
- */
 export function generateQuiz(
   mode: QuizMode,
   count: number,
   difficulty: Difficulty = "medium",
   avoidKeys: string[] = [],
+  scope: AyahScope = allQuranScope(),
 ): Question[] {
   const out: Question[] = [];
   const localSeen = new Set<string>();
@@ -569,31 +655,27 @@ export function generateQuiz(
   const maxAttempts = count * 20;
   let attempts = 0;
   let consecutiveDupes = 0;
-  const DUPE_LIMIT = count * 6; // bail once we hit a dead pool
+  const DUPE_LIMIT = count * 6;
 
   while (out.length < count && attempts < maxAttempts && consecutiveDupes < DUPE_LIMIT) {
     attempts += 1;
-    const q = generateQuestion(mode, difficulty);
+    const q = generateQuestion(mode, difficulty, scope);
     const key = questionKey(q);
     if (localSeen.has(key)) {
       consecutiveDupes += 1;
       continue;
     }
-    if (avoidSet.has(key) && attempts < maxAttempts - count) {
-      // Recent — skip if we still have budget. Don't count as dead pool.
-      continue;
-    }
+    if (avoidSet.has(key) && attempts < maxAttempts - count) continue;
     consecutiveDupes = 0;
     localSeen.add(key);
     out.push(q);
   }
 
-  // If we still don't have enough but did exit cleanly, do a final pass
-  // that IGNORES the avoid set (cap by attempts so we still can't loop).
+  // Final pass ignoring the avoid set so we always try to hit `count`.
   let extraAttempts = 0;
   while (out.length < count && extraAttempts < count * 6) {
     extraAttempts += 1;
-    const q = generateQuestion(mode, difficulty);
+    const q = generateQuestion(mode, difficulty, scope);
     const key = questionKey(q);
     if (localSeen.has(key)) continue;
     localSeen.add(key);
@@ -607,8 +689,8 @@ export function generateExam(
   count: number,
   difficulty: Difficulty = "medium",
   avoidKeys: string[] = [],
+  scope: AyahScope = allQuranScope(),
 ): Question[] {
-  // Weighted to favour priority modes (Sayfa Başı, Sayfa Sonu, Sure, Cüz).
   const weighted: QuizMode[] = [
     "page_start", "page_start",
     "page_end", "page_end",
@@ -628,7 +710,7 @@ export function generateExam(
   const DUPE_LIMIT = count * 6;
   while (out.length < count && attempts < maxAttempts && consecutiveDupes < DUPE_LIMIT) {
     attempts += 1;
-    const q = generateQuestion(rand(weighted), difficulty);
+    const q = generateQuestion(rand(weighted), difficulty, scope);
     const key = questionKey(q);
     if (localSeen.has(key)) {
       consecutiveDupes += 1;
@@ -642,7 +724,7 @@ export function generateExam(
   let extraAttempts = 0;
   while (out.length < count && extraAttempts < count * 6) {
     extraAttempts += 1;
-    const q = generateQuestion(rand(weighted), difficulty);
+    const q = generateQuestion(rand(weighted), difficulty, scope);
     const key = questionKey(q);
     if (localSeen.has(key)) continue;
     localSeen.add(key);

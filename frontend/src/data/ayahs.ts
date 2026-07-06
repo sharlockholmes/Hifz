@@ -47,20 +47,18 @@ interface RawData {
 
 const raw = quranData as RawData;
 
-// Strip Quranic recitation-aid annotations that don't render as proper
-// superscript glyphs across web fonts:
-//   • U+0610-U+061A — honorifics (sallallahu alayhi wa sallam, etc.)
-//   • U+06D6-U+06ED — small high marks (waqf jīm/mīm/lā/ṣ, end-of-ayah,
-//     start of rub el hizb, small high noon/zero/yeh/waw/seen, etc.)
-// KEEPS every essential mark a Hafiz needs:
-//   • U+064B-U+065F — fatha, kasra, damma, shadda, sukun, madd, etc.
-//   • U+0670       — dagger alif (ٰ)
-//   • U+0671       — alef wasla (ٱ)
-const QURANIC_ANNOTATION_RE = /[\u0610-\u061A\u06D6-\u06ED]/g;
-
-function cleanAyahText(text: string): string {
-  return text.replace(QURANIC_ANNOTATION_RE, "").replace(/\s+/g, " ").trim();
-}
+// We keep the FULL Quran text including waqf markers, end-of-ayah signs and
+// other recitation annotations. They are rendered at a smaller inline size
+// by the QuranText component so they look like the small superscript marks
+// in a printed Mushaf instead of full-size letters.
+//
+// Annotation characters live in two Unicode ranges:
+//   • U+0610-U+061A — honorifics (sallallahu alayhi wa sallam etc.)
+//   • U+06D6-U+06ED — small-high marks (waqf jīm/mīm/lā/ṣ, end-of-ayah,
+//     start of rub el hizb, small-high noon/yeh/zero/seen, etc.)
+// Exported so the renderer can split the text reliably.
+export const ANNOTATION_CHAR_RE = /[\u0610-\u061A\u06D6-\u06ED]/;
+export const ANNOTATION_RUN_RE = /[\u0610-\u061A\u06D6-\u06ED]+/g;
 
 export const SURAHS: Surah[] = raw.surahs.map((s) => ({
   number: s.number,
@@ -78,7 +76,7 @@ export const AYAHS: Ayah[] = raw.ayahs.map((a) => ({
   surahNumber: a.s,
   surahName: SURAH_NAME_BY_NUM.get(a.s) || "",
   ayahNumber: a.a,
-  arabic: cleanAyahText(a.t),
+  arabic: a.t,
   juz: a.j,
   page: a.p,
 }));
@@ -117,6 +115,27 @@ for (const a of AYAHS) {
 export const JUZ_START_PAGE: Record<number, number> = {};
 for (const [juz, list] of AYAHS_BY_JUZ.entries()) {
   JUZ_START_PAGE[juz] = Math.min(...list.map((a) => a.page));
+}
+
+// ---- Global Mushaf constants ----
+export const TOTAL_JUZS = 30;
+export const MAX_PAGE = AYAHS.reduce((m, a) => (a.page > m ? a.page : m), 1);
+export const MIN_PAGE = AYAHS.reduce((m, a) => (a.page < m ? a.page : m), MAX_PAGE);
+
+// Which juz a given absolute page belongs to (returns the first juz for a page)
+export function juzForPage(page: number): number {
+  const list = AYAHS_BY_PAGE.get(page);
+  return list?.[0]?.juz ?? 1;
+}
+
+// Which juz a page range spans through
+export function juzsForPageRange(start: number, end: number): number[] {
+  const set = new Set<number>();
+  for (let p = start; p <= end; p++) {
+    const j = juzForPage(p);
+    if (j) set.add(j);
+  }
+  return Array.from(set).sort((a, b) => a - b);
 }
 
 // ---- Basmala detection ----

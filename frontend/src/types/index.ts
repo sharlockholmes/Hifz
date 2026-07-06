@@ -56,11 +56,49 @@ export interface DailyStats {
   wrong: number;
 }
 
+// ---- Memorization Range (Ezber Aralığı) ----
+// Lets a hifz student restrict all quiz questions to a specific portion of the
+// Mushaf they are currently memorising, e.g. "last 5 pages" for the traditional
+// 5-page daily revision method.
+export type MemorizationRangeKind =
+  | "all" // Entire Quran (default)
+  | "current_juz" // Just the juz the user is currently studying
+  | "last_5_pages" // Anchor page and the 4 pages preceding it
+  | "last_10_pages" // Anchor page and the 9 pages preceding it
+  | "custom_pages" // Explicit page range
+  | "custom_juz"; // Explicit juz range
+
+export interface MemorizationRange {
+  kind: MemorizationRangeKind;
+  // Anchor page — the user's "current" Mushaf page (bookmark).
+  // Used by last_5_pages, last_10_pages and as a default for custom_pages.
+  currentPage?: number;
+  // Used by current_juz
+  currentJuz?: number;
+  // Used by custom_pages
+  pageStart?: number;
+  pageEnd?: number;
+  // Used by custom_juz
+  juzStart?: number;
+  juzEnd?: number;
+}
+
+export const DEFAULT_MEMORIZATION_RANGE: MemorizationRange = {
+  kind: "all",
+  currentPage: 604, // last Mushaf page — reasonable default anchor
+  currentJuz: 30,
+  pageStart: 1,
+  pageEnd: 604,
+  juzStart: 1,
+  juzEnd: 30,
+};
+
 export interface AppSettings {
   themeMode: "system" | "light" | "dark";
   fontScale: number;
   difficulty: Difficulty;
   soundEnabled: boolean;
+  memorizationRange: MemorizationRange;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -68,6 +106,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   fontScale: 1,
   difficulty: "medium",
   soundEnabled: true,
+  memorizationRange: DEFAULT_MEMORIZATION_RANGE,
 };
 
 // In-progress session for resume feature
