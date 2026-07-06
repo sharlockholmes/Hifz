@@ -1,17 +1,17 @@
 /**
  * RevisionGrid
  * ────────────
- * The Turkish hifz workflow expects a 20 × 30 completion grid — 20
- * revision cycles, each with all 30 juz. This component visualises the
- * currently-selected cycle as a 5-column grid of 30 juz tiles.
+ * 20 × 30 completion grid used by the Dönüş Modu screen. Renders the
+ * 30 juz tiles of a single revision cycle in a 5-column grid.
  *
  * Passive-organiser contract:
  *   • Never auto-advances. The user picks freely.
- *   • Tapping a tile makes that juz the "active" one.
- *   • A separate switch (owned by the parent) toggles completion for
- *     the active juz on/off.
- *   • Completed tiles show a subtle gold checkmark; the active tile has
- *     a bold primary-colour ring on top of that.
+ *   • Tapping a tile toggles the completion state for that juz in the
+ *     current cycle AND marks it as the active study juz for quiz
+ *     scoping. A tap twice removes the completion flag but keeps the
+ *     juz active for scope purposes.
+ *   • The active tile is highlighted with a secondary-colour ring so the
+ *     student always sees which juz will be used for quiz generation.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -20,7 +20,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useTheme } from "@/src/context/ThemeContext";
 
 interface RevisionGridProps {
-  /** 1..30 — cycle whose juz tiles we are rendering. */
+  /** 1..20 — cycle whose juz tiles we are rendering. */
   cycle: number;
   /** 1..30 — currently active juz within this cycle. */
   activeJuz: number;
@@ -29,13 +29,16 @@ interface RevisionGridProps {
    * The parent owns this; the grid just reads.
    */
   completions: Record<string, number>;
-  /** Fired when a juz tile is tapped. */
-  onSelect: (juz: number) => void;
+  /**
+   * Fired when a juz tile is tapped. The parent should toggle the
+   * completion for (cycle, juz) and set the active juz.
+   */
+  onToggle: (juz: number) => void;
 }
 
 const JUZS = Array.from({ length: 30 }, (_, i) => i + 1);
 
-export function RevisionGrid({ cycle, activeJuz, completions, onSelect }: RevisionGridProps) {
+export function RevisionGrid({ cycle, activeJuz, completions, onToggle }: RevisionGridProps) {
   const { colors } = useTheme();
   return (
     <View style={styles.grid} testID={`revision-grid-${cycle}`}>
@@ -53,7 +56,7 @@ export function RevisionGrid({ cycle, activeJuz, completions, onSelect }: Revisi
           <TouchableOpacity
             key={juz}
             testID={`juz-cell-${cycle}-${juz}`}
-            onPress={() => onSelect(juz)}
+            onPress={() => onToggle(juz)}
             activeOpacity={0.7}
             style={[
               styles.cell,

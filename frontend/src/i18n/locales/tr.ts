@@ -150,12 +150,12 @@ export const tr = {
       juzHeader: "Cüz Bazlı",
       ileGitHeader: "Dönüş Modu",
       ileGitFooter:
-        "Her cüzün son N sayfası üzerinde çalışırsın. 20 Dönüş × 30 Cüz gridi ilerlemeni organize eder — kararı sen verirsin.",
+        "20 Dönüş × 30 Cüz üzerinden ilerlemeni organize et. Kararı sen verirsin — uygulama otomatik ilerlemez.",
       donusModuTitle: "Dönüş Modu",
-      donusModuSubtitle: "Her cüzün son kaç sayfasında çalışacağını seç",
+      donusModuSubtitle: "Çalışma dönüş yöntemini seç.",
       donusModuRowTitle: "Dönüş Modu",
-      donusModuNotSelected: "Seçilmedi",
-      donusModuActive: "Aktif: {{label}}",
+      donusModuNotSelected: "Henüz seçilmedi",
+      donusModuActive: "{{label}}",
 
       // Kinds
       kindAll: "Tüm Kuran",
@@ -176,6 +176,12 @@ export const tr = {
       kindIleGit5Desc: "Her cüzün son 5 sayfası",
       kindIleGit10: "10 ile git",
       kindIleGit10Desc: "Her cüzün son 10 sayfası",
+
+      // Section titles used inside the Dönüş Modu screen
+      donusModuLevelSectionTitle: "Dönüş Yöntemi",
+      donusModuGridSectionTitle: "İlerleme",
+      donusModuActiveJuzHint: "Aktif Cüz: {{juz}}. Cüz — bu cüzün son sayfaları soru için kullanılır.",
+      donusModuTapHint: "Herhangi bir cüze dokunarak tamamlandı olarak işaretle. Tekrar dokunarak iptal et.",
 
       // Kind-specific labels
       singleJuzLabel: "Cüz seç",

@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend-only verification of the Ezber Aralığı / Dönüş Modu UX refactor. All 4 requirement groups pass: (1) memorization-range screen shows a 'Dönüş Modu' row with 'Henüz seçilmedi' subtitle that navigates to the new /settings/donus-modu route (URL change verified: http://localhost:3000/settings/donus-modu), the 'Bu çok dar aralık…' tooSmallWarning never appears, and the 'Aktif: Tüm Kuran' summary + 'Uygula' button work; (2) new Dönüş Modu screen has correct title 'Dönüş Modu', intro 'Çalışma dönüş yöntemini seç.', 'DÖNÜŞ YÖNTEMI' section with all 5 ile_git options, İLERLEME section appears only after selection with 'Toplam: X / 600 tamamlandı', 'Dönüş 1 / 20' cycle stepper, 5×6 juz grid, tapping juz cell toggles completion AND sets active juz, NO 'Bu cüzü tamamlandı olarak işaretle' switch, reset link opens confirm modal, cycle prev/next arrows work (Dönüş 1→2 verified); (3) Settings tab has NO 'Ses Efektleri' section, no 'haptik' text anywhere, sections appear in order Aralık, Tema, Zorluk, Yazı Boyutu, Veri Yönetimi, Hakkında, Şık Kaynağı switch present with correct ON/OFF descriptions, bottom padding clean; (4) Turkish strings read natural. Static verification confirms IleGitLevelPicker.tsx is DELETED (only NumberStepper, RevisionGrid, SettingRow, SurahMultiSelect remain in src/components/settings/), and no remaining references to IleGitLevelPicker/tooSmallWarning/soundEffects in app/ or src/.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/tmp/01_settings.png",
+    "/tmp/02_settings_bottom.png",
+    "/tmp/03_range.png",
+    "/tmp/05_range_after_surah.png",
+    "/tmp/06_donus_modu.png",
+    "/tmp/07_donus_selected.png",
+    "/tmp/08_juz_toggled.png",
+    "/tmp/09_reset_modal.png"
+  ],
+  "action_items": [
+    "Optional cleanup (non-blocking): remove dead i18n keys from /app/frontend/src/i18n/locales/tr.ts that are no longer referenced anywhere in the codebase: tooSmallWarning, markCompletedSwitch, juzGridHelp (references outdated 'Alt kısımdaki anahtarla' phrasing), cycleTitle, cycleSubtitle, juzGridTitle, activeJuzLabel, activeJuzValue, cyclePrev, cycleNext. They don't harm runtime but they are stale after this refactor.",
+    "Minor Turkish typography note (non-blocking): SettingSection uppercases titles via JS toUpperCase() which turns lowercase 'i' into dotless 'I'. So 'Dönüş Yöntemi' renders as 'DÖNÜŞ YÖNTEMI' instead of the orthographically-Turkish 'DÖNÜŞ YÖNTEMİ' (dotted İ). This exactly matches the spec wording provided in the review request, so treating as intentional. If Turkish-locale-correct uppercasing is desired later, use `.toLocaleUpperCase('tr-TR')` in /app/frontend/src/components/settings/SettingRow.tsx."
+  ],
+  "critical_code_review_comments": [
+    "memorization-range.tsx cleanly delegates the ile_git flow to /settings/donus-modu — good separation.",
+    "donus-modu.tsx onToggleJuz correctly composes toggleCompletion() + setActive() in one gesture — matches spec that the tile itself is the interaction target and no separate switch is needed.",
+    "settings.tsx no longer imports any sound-effect / haptik related component or i18n key — confirmed via grep.",
+    "IleGitLevelPicker.tsx is fully removed from the filesystem (verified: ls /app/frontend/src/components/settings/ shows only NumberStepper, RevisionGrid, SettingRow, SurahMultiSelect)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped per request)", "frontend": "100%"},
+  "seed_data_creation": "None (fully offline app, no backend/API used).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Offline Expo/React Native app. Ezber Aralığı hub screen at /settings/memorization-range with Dönüş Modu row pushing to /settings/donus-modu. That sub-screen combines ile_git level selector + revision grid (5×6 juz cells across 20 cycles). Tapping a juz cell toggles completion and sets active juz simultaneously — no separate switch. tooSmallWarning i18n key still exists but is not rendered anywhere (dead key). IleGitLevelPicker component is deleted. Settings tab has no Ses Efektleri / haptik section."
+}

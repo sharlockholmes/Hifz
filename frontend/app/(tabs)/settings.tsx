@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "@/src/components/Button";
 import {
@@ -22,7 +22,6 @@ type ThemeOption = AppSettings["themeMode"];
 export default function SettingsScreen() {
   const { colors, settings, updateSettings } = useTheme();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetDone, setResetDone] = useState(false);
 
@@ -52,7 +51,7 @@ export default function SettingsScreen() {
       testID="settings-screen"
     >
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom + 60 }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: 24 }]}
         showsVerticalScrollIndicator={false}
       >
         <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("settings.eyebrow")}</Text>
@@ -124,18 +123,6 @@ export default function SettingsScreen() {
           />
         </SettingSection>
 
-        {/* Sound */}
-        <SettingSection title={t("settings.soundTitle")}>
-          <SettingSwitchRow
-            testID="sound-switch"
-            icon="musical-notes"
-            title={t("settings.soundTitle")}
-            subtitle={t("settings.soundDesc")}
-            value={settings.soundEnabled}
-            onValueChange={(v) => updateSettings({ soundEnabled: v })}
-          />
-        </SettingSection>
-
         {/* Reset */}
         <SettingSection title={t("settings.resetTitle")} footer={t("settings.resetDesc")}>
           <SettingRow
@@ -159,8 +146,6 @@ export default function SettingsScreen() {
             </Text>
           </View>
         </SettingSection>
-
-        <View style={{ height: 20 }} />
       </ScrollView>
 
       {/* Reset confirmation modal */}

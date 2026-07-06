@@ -3,41 +3,34 @@
  *
  * Route: `/settings/memorization-range`
  *
- * 9 range kinds + a passive-organiser Revision Cycle grid for İle Git modes.
+ * Kinds supported here:
+ *   • Tüm Kuran (all)
+ *   • Tek Cüz / Çoklu Cüz / Belirli Sureler
+ *   • Dönüş Modu → opens a dedicated sub-screen with the 20 × 30 grid
  *
- * The Revision Cycle section is a strict **read-and-write UI over user state**:
- *   • Never auto-advances the user.
- *   • The user picks any cycle (1–20) and any juz (1–30) freely.
- *   • Completion is a manual switch on the active juz that toggles on/off.
- *   • Total progress is displayed but never enforced.
+ * The İle Git level picker + revision grid live on `/settings/donus-modu`
+ * to keep this hub screen focused on picking a *type* of range.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { Modal, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
+import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/src/components/Button";
 import { ScreenHeader } from "@/src/components/Common";
-import { IleGitLevelPicker } from "@/src/components/settings/IleGitLevelPicker";
 import { NumberStepper } from "@/src/components/settings/NumberStepper";
-import { RevisionGrid } from "@/src/components/settings/RevisionGrid";
 import { SettingRow, SettingSection } from "@/src/components/settings/SettingRow";
 import { SurahMultiSelect } from "@/src/components/settings/SurahMultiSelect";
 import { useTheme } from "@/src/context/ThemeContext";
 import { TOTAL_JUZS } from "@/src/data/ayahs";
 import { t } from "@/src/i18n";
-import { MemorizationRange, MemorizationRangeKind, TOTAL_REVISION_CYCLES } from "@/src/types";
+import { MemorizationRange, MemorizationRangeKind } from "@/src/types";
 import {
-  completionsInCycle,
   computeScope,
-  isCompleted,
+  ileGitPageCount,
   isIleGit,
-  resetRevisionCycle,
-  setActive,
-  toggleCompletion,
-  totalCompletions,
 } from "@/src/utils/memorization-range";
 import { clearInProgress, loadInProgress } from "@/src/utils/progress";
 
@@ -57,20 +50,20 @@ const JUZ_KINDS: KindOption[] = [
   { kind: "individual_surahs", titleKey: "settings.memorizationRange.kindIndividualSurahs", descKey: "settings.memorizationRange.kindIndividualSurahsDesc", icon: "list" },
 ];
 
-// Human-readable label for the currently-selected İle Git level, used as
+// Human-readable label for the currently-selected İle Git level. Used as
 // the subtitle of the collapsed "Dönüş Modu" row.
-function ileGitLabel(kind: MemorizationRangeKind | null): string | null {
-  switch (kind) {
-    case "ile_git_1": return t("settings.memorizationRange.kindIleGit1");
-    case "ile_git_2": return t("settings.memorizationRange.kindIleGit2");
-    case "ile_git_3": return t("settings.memorizationRange.kindIleGit3");
-    case "ile_git_5": return t("settings.memorizationRange.kindIleGit5");
-    case "ile_git_10": return t("settings.memorizationRange.kindIleGit10");
+function ileGitLabel(kind: MemorizationRangeKind): string | null {
+  const n = ileGitPageCount(kind);
+  if (n === null) return null;
+  switch (n) {
+    case 1: return t("settings.memorizationRange.kindIleGit1");
+    case 2: return t("settings.memorizationRange.kindIleGit2");
+    case 3: return t("settings.memorizationRange.kindIleGit3");
+    case 5: return t("settings.memorizationRange.kindIleGit5");
+    case 10: return t("settings.memorizationRange.kindIleGit10");
     default: return null;
   }
 }
-
-const SCOPE_SIZE_WARN_THRESHOLD = 8;
 
 export default function MemorizationRangeScreen() {
   const { colors, settings, updateSettings } = useTheme();
@@ -80,46 +73,16 @@ export default function MemorizationRangeScreen() {
   const [draft, setDraft] = useState<MemorizationRange>(settings.memorizationRange);
   const [inProgressWarn, setInProgressWarn] = useState(false);
   const [surahPickerOpen, setSurahPickerOpen] = useState(false);
-  const [resetOpen, setResetOpen] = useState(false);
-  const [ileGitPickerOpen, setIleGitPickerOpen] = useState(false);
 
   const scope = useMemo(
     () => computeScope(draft, settings.revisionCycle),
     [draft, settings.revisionCycle],
   );
-  const tooSmall = scope.ayahs.length < SCOPE_SIZE_WARN_THRESHOLD && !scope.isAll;
   const hasChanged = JSON.stringify(draft) !== JSON.stringify(settings.memorizationRange);
   const currentIleGit = isIleGit(draft.kind);
 
   const setKind = (kind: MemorizationRangeKind) => setDraft((d) => ({ ...d, kind }));
   const patch = (p: Partial<MemorizationRange>) => setDraft((d) => ({ ...d, ...p }));
-
-  // ── Revision cycle writes go straight through updateSettings — no draft.
-  //    They are user intent, not something that should require "Apply".
-  const shiftCycle = async (delta: number) => {
-    const next = Math.max(1, Math.min(TOTAL_REVISION_CYCLES, settings.revisionCycle.activeCycle + delta));
-    await updateSettings({
-      revisionCycle: setActive(settings.revisionCycle, next, settings.revisionCycle.activeJuz),
-    });
-  };
-  const selectJuz = async (juz: number) => {
-    await updateSettings({
-      revisionCycle: setActive(settings.revisionCycle, settings.revisionCycle.activeCycle, juz),
-    });
-  };
-  const toggleActiveCompletion = async () => {
-    await updateSettings({
-      revisionCycle: toggleCompletion(
-        settings.revisionCycle,
-        settings.revisionCycle.activeCycle,
-        settings.revisionCycle.activeJuz,
-      ),
-    });
-  };
-  const doReset = async () => {
-    await updateSettings({ revisionCycle: resetRevisionCycle() });
-    setResetOpen(false);
-  };
 
   const apply = async () => {
     const existing = await loadInProgress();
@@ -170,11 +133,6 @@ export default function MemorizationRangeScreen() {
       );
     });
 
-  const rev = settings.revisionCycle;
-  const activeCompleted = isCompleted(rev, rev.activeCycle, rev.activeJuz);
-  const inCycle = completionsInCycle(rev, rev.activeCycle);
-  const total = totalCompletions(rev);
-
   return (
     <SafeAreaView
       edges={["top", "bottom"]}
@@ -199,13 +157,13 @@ export default function MemorizationRangeScreen() {
           {renderKindGroup(JUZ_KINDS)}
         </SettingSection>
 
-        {/* Dönüş Modu — single collapsed row that opens a picker modal */}
+        {/* Dönüş Modu — single row that jumps to the dedicated screen */}
         <SettingSection
           title={t("settings.memorizationRange.ileGitHeader")}
           footer={t("settings.memorizationRange.ileGitFooter")}
         >
           <SettingRow
-            testID="open-ilegit-picker"
+            testID="open-donus-modu"
             icon="flash"
             iconColor={currentIleGit ? colors.primary : colors.secondary}
             title={t("settings.memorizationRange.donusModuRowTitle")}
@@ -217,7 +175,7 @@ export default function MemorizationRangeScreen() {
                 : t("settings.memorizationRange.donusModuNotSelected")
             }
             showChevron
-            onPress={() => setIleGitPickerOpen(true)}
+            onPress={() => router.push("/settings/donus-modu" as never)}
           />
         </SettingSection>
 
@@ -285,132 +243,6 @@ export default function MemorizationRangeScreen() {
           </SettingSection>
         ) : null}
 
-        {/* ── Revision grid (İle Git only) — no section title per user request ── */}
-        {currentIleGit ? (
-          <View
-            style={[
-              styles.gridCard,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <Text
-              testID="revision-total"
-              style={[styles.totalHeader, { color: colors.textPrimary }]}
-            >
-              {t("settings.memorizationRange.totalCompletedGlobal", {
-                done: total,
-                max: TOTAL_REVISION_CYCLES * TOTAL_JUZS,
-              })}
-            </Text>
-
-              {/* Cycle stepper */}
-              <View style={styles.cycleRow}>
-                <TouchableOpacity
-                  testID="cycle-prev"
-                  onPress={() => shiftCycle(-1)}
-                  disabled={rev.activeCycle <= 1}
-                  style={[
-                    styles.cycleBtn,
-                    {
-                      borderColor: colors.border,
-                      backgroundColor: colors.surfaceSecondary,
-                      opacity: rev.activeCycle <= 1 ? 0.4 : 1,
-                    },
-                  ]}
-                >
-                  <Ionicons name="chevron-back" size={18} color={colors.textPrimary} />
-                </TouchableOpacity>
-                <View
-                  style={[
-                    styles.cycleLabelWrap,
-                    { backgroundColor: colors.primary + "1F", borderColor: colors.primary },
-                  ]}
-                >
-                  <Text style={[styles.cycleLabel, { color: colors.primary }]}>
-                    {t("settings.memorizationRange.cycleActive", {
-                      cycle: rev.activeCycle,
-                      total: TOTAL_REVISION_CYCLES,
-                    })}
-                  </Text>
-                  <Text style={[styles.cycleSubLabel, { color: colors.textSecondary }]}>
-                    {t("settings.memorizationRange.cycleProgress", { done: inCycle })}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  testID="cycle-next"
-                  onPress={() => shiftCycle(1)}
-                  disabled={rev.activeCycle >= TOTAL_REVISION_CYCLES}
-                  style={[
-                    styles.cycleBtn,
-                    {
-                      borderColor: colors.border,
-                      backgroundColor: colors.surfaceSecondary,
-                      opacity: rev.activeCycle >= TOTAL_REVISION_CYCLES ? 0.4 : 1,
-                    },
-                  ]}
-                >
-                  <Ionicons name="chevron-forward" size={18} color={colors.textPrimary} />
-                </TouchableOpacity>
-              </View>
-
-              {/* Juz grid */}
-              <Text style={[styles.gridTitle, { color: colors.textSecondary }]}>
-                {t("settings.memorizationRange.juzGridTitle").toUpperCase()}
-              </Text>
-              <RevisionGrid
-                cycle={rev.activeCycle}
-                activeJuz={rev.activeJuz}
-                completions={rev.completions}
-                onSelect={selectJuz}
-              />
-
-              {/* Active juz + completion toggle */}
-              <View
-                style={[
-                  styles.activeCard,
-                  {
-                    backgroundColor: colors.surfaceSecondary,
-                    borderColor: activeCompleted ? colors.primary : colors.border,
-                  },
-                ]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.activeCardLabel, { color: colors.textSecondary }]}>
-                    {t("settings.memorizationRange.activeJuzLabel").toUpperCase()}
-                  </Text>
-                  <Text style={[styles.activeCardValue, { color: colors.textPrimary }]}>
-                    {t("settings.memorizationRange.activeJuzValue", {
-                      cycle: rev.activeCycle,
-                      juz: rev.activeJuz,
-                    })}
-                  </Text>
-                  <Text style={[styles.markLabel, { color: colors.textSecondary }]} numberOfLines={2}>
-                    {t("settings.memorizationRange.markCompletedSwitch")}
-                  </Text>
-                </View>
-                <Switch
-                  testID="mark-completed-switch"
-                  value={activeCompleted}
-                  onValueChange={toggleActiveCompletion}
-                  trackColor={{ false: colors.border, true: colors.primary }}
-                  thumbColor="#fff"
-                />
-              </View>
-
-              {/* Reset all progress */}
-              <TouchableOpacity
-                testID="reset-cycle-btn"
-                onPress={() => setResetOpen(true)}
-                style={[styles.resetLink, { borderColor: colors.border }]}
-              >
-                <Ionicons name="refresh" size={13} color={colors.error} />
-                <Text style={[styles.resetLinkText, { color: colors.error }]}>
-                  {t("settings.memorizationRange.resetCycleBtn")}
-                </Text>
-              </TouchableOpacity>
-          </View>
-        ) : null}
-
         {/* ── Live scope summary ── */}
         <View
           style={[
@@ -435,14 +267,6 @@ export default function MemorizationRangeScreen() {
                 juzs: scope.juzs.length,
               })}
             </Text>
-            {tooSmall ? (
-              <View style={styles.warnRow}>
-                <Ionicons name="warning" size={13} color={colors.error} />
-                <Text style={[styles.warnText, { color: colors.error }]}>
-                  {t("settings.memorizationRange.tooSmallWarning")}
-                </Text>
-              </View>
-            ) : null}
           </View>
         </View>
 
@@ -468,83 +292,44 @@ export default function MemorizationRangeScreen() {
         }}
       />
 
-      <IleGitLevelPicker
-        visible={ileGitPickerOpen}
-        currentKind={draft.kind}
-        onCancel={() => setIleGitPickerOpen(false)}
-        onSelect={(kind) => {
-          setKind(kind);
-          setIleGitPickerOpen(false);
-        }}
-      />
-
-      <SmallDialog
-        visible={resetOpen}
-        icon="warning"
-        iconColor={colors.error}
-        title={t("settings.memorizationRange.resetCycleConfirmTitle")}
-        text={t("settings.memorizationRange.resetCycleConfirmText")}
-        cancelText={t("common.cancel")}
-        confirmText={t("common.reset")}
-        onCancel={() => setResetOpen(false)}
-        onConfirm={doReset}
-      />
-
-      <SmallDialog
+      <Modal
+        transparent
+        animationType="fade"
         visible={inProgressWarn}
-        icon="warning"
-        iconColor={colors.secondary}
-        title={t("settings.memorizationRange.inProgressWarningTitle")}
-        text={t("settings.memorizationRange.inProgressWarningText")}
-        cancelText={t("settings.memorizationRange.inProgressCancel")}
-        confirmText={t("settings.memorizationRange.inProgressContinue")}
-        onCancel={() => setInProgressWarn(false)}
-        onConfirm={async () => {
-          setInProgressWarn(false);
-          await commit();
-        }}
-      />
-    </SafeAreaView>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────
-interface DialogProps {
-  visible: boolean;
-  icon: keyof typeof Ionicons.glyphMap;
-  iconColor: string;
-  title: string;
-  text: string;
-  cancelText?: string;
-  confirmText: string;
-  onCancel?: () => void;
-  onConfirm: () => void;
-}
-function SmallDialog({
-  visible, icon, iconColor, title, text, cancelText, confirmText, onCancel, onConfirm,
-}: DialogProps) {
-  const { colors } = useTheme();
-  return (
-    <Modal transparent animationType="fade" visible={visible} onRequestClose={onCancel ?? onConfirm}>
-      <View style={[styles.overlay, { backgroundColor: colors.overlay }]}>
-        <View style={[styles.dialog, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <View style={[styles.dialogIcon, { backgroundColor: iconColor + "1F" }]}>
-            <Ionicons name={icon} size={26} color={iconColor} />
-          </View>
-          <Text style={[styles.dialogTitle, { color: colors.textPrimary }]}>{title}</Text>
-          <Text style={[styles.dialogText, { color: colors.textSecondary }]}>{text}</Text>
-          <View style={styles.dialogBtns}>
-            {onCancel && cancelText ? (
-              <>
-                <Button title={cancelText} variant="secondary" fullWidth onPress={onCancel} />
-                <View style={{ height: 8 }} />
-              </>
-            ) : null}
-            <Button title={confirmText} fullWidth onPress={onConfirm} />
+        onRequestClose={() => setInProgressWarn(false)}
+      >
+        <View style={[styles.overlay, { backgroundColor: colors.overlay }]}>
+          <View style={[styles.dialog, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={[styles.dialogIcon, { backgroundColor: colors.secondary + "1F" }]}>
+              <Ionicons name="warning" size={26} color={colors.secondary} />
+            </View>
+            <Text style={[styles.dialogTitle, { color: colors.textPrimary }]}>
+              {t("settings.memorizationRange.inProgressWarningTitle")}
+            </Text>
+            <Text style={[styles.dialogText, { color: colors.textSecondary }]}>
+              {t("settings.memorizationRange.inProgressWarningText")}
+            </Text>
+            <View style={styles.dialogBtns}>
+              <Button
+                title={t("settings.memorizationRange.inProgressCancel")}
+                variant="secondary"
+                fullWidth
+                onPress={() => setInProgressWarn(false)}
+              />
+              <View style={{ height: 8 }} />
+              <Button
+                title={t("settings.memorizationRange.inProgressContinue")}
+                fullWidth
+                onPress={async () => {
+                  setInProgressWarn(false);
+                  await commit();
+                }}
+              />
+            </View>
           </View>
         </View>
-      </View>
-    </Modal>
+      </Modal>
+    </SafeAreaView>
   );
 }
 
@@ -568,43 +353,6 @@ const styles = StyleSheet.create({
   kindTitle: { fontSize: 15, fontWeight: "600" },
   kindDesc: { fontSize: 12, marginTop: 2, lineHeight: 16 },
   padded: { padding: 14 },
-  totalHeader: { fontSize: 13, fontWeight: "700", marginBottom: 12 },
-  cycleRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 },
-  cycleBtn: {
-    width: 40, height: 40, borderRadius: 10, borderWidth: 1,
-    alignItems: "center", justifyContent: "center",
-  },
-  cycleLabelWrap: {
-    flex: 1, borderRadius: 12, borderWidth: 1,
-    paddingHorizontal: 12, paddingVertical: 8, alignItems: "center",
-  },
-  cycleLabel: { fontSize: 13, fontWeight: "800", letterSpacing: 0.3 },
-  cycleSubLabel: { fontSize: 11, fontWeight: "600", marginTop: 1 },
-  gridTitle: { fontSize: 11, fontWeight: "700", letterSpacing: 1.3, marginBottom: 8 },
-  activeCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-    marginTop: 14,
-  },
-  activeCardLabel: { fontSize: 10, fontWeight: "700", letterSpacing: 1 },
-  activeCardValue: { fontSize: 18, fontWeight: "800", marginTop: 2, letterSpacing: -0.3 },
-  markLabel: { fontSize: 11, marginTop: 6, lineHeight: 16 },
-  resetLink: {
-    marginTop: 14,
-    alignSelf: "center",
-    flexDirection: "row",
-    gap: 6,
-    alignItems: "center",
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-  },
-  resetLinkText: { fontSize: 12, fontWeight: "700" },
   summary: {
     marginTop: 8,
     padding: 14,
@@ -616,8 +364,6 @@ const styles = StyleSheet.create({
   },
   summaryTitle: { fontSize: 14, fontWeight: "700" },
   summaryText: { fontSize: 12, marginTop: 4 },
-  warnRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 6 },
-  warnText: { fontSize: 11, fontWeight: "600", flex: 1 },
   overlay: { flex: 1, padding: 24, alignItems: "center", justifyContent: "center" },
   dialog: {
     width: "100%", maxWidth: 360,
