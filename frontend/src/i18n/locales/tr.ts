@@ -148,9 +148,14 @@ export const tr = {
       // Section headers
       generalHeader: "Genel Aralıklar",
       juzHeader: "Cüz Bazlı",
-      ileGitHeader: "İle Git Metodu",
+      ileGitHeader: "Dönüş Modu",
       ileGitFooter:
-        "Her cüzün son N sayfası üzerinde çalışırsın. Aşağıdaki 20 döngü × 30 cüz gridi ilerlemeni organize eder — kararı sen verirsin.",
+        "Her cüzün son N sayfası üzerinde çalışırsın. 20 Dönüş × 30 Cüz gridi ilerlemeni organize eder — kararı sen verirsin.",
+      donusModuTitle: "Dönüş Modu",
+      donusModuSubtitle: "Her cüzün son kaç sayfasında çalışacağını seç",
+      donusModuRowTitle: "Dönüş Modu",
+      donusModuNotSelected: "Seçilmedi",
+      donusModuActive: "Aktif: {{label}}",
 
       // Kinds
       kindAll: "Tüm Kuran",
@@ -188,23 +193,23 @@ export const tr = {
       surahsClear: "Temizle",
 
       // Revision cycle (ile git only) — passive organiser, no auto-advance
-      cycleTitle: "Revizyon Döngüleri",
+      cycleTitle: "Dönüşler",
       cycleSubtitle:
-        "20 döngü × 30 cüz. İstediğin cüzü seç, çalış ve tamamlandığında işaretle. Uygulama otomatik olarak ilerlemez.",
+        "20 Dönüş × 30 Cüz. İstediğin cüzü seç, çalış ve tamamlandığında işaretle. Uygulama otomatik olarak ilerlemez.",
       totalCompletedGlobal: "Toplam: {{done}} / {{max}} tamamlandı",
-      cycleActive: "Döngü {{cycle}} / {{total}}",
-      cycleProgress: "Bu döngüde: {{done}} / 30",
-      cyclePrev: "Önceki döngü",
-      cycleNext: "Sonraki döngü",
+      cycleActive: "Dönüş {{cycle}} / {{total}}",
+      cycleProgress: "Bu dönüşte: {{done}} / 30",
+      cyclePrev: "Önceki dönüş",
+      cycleNext: "Sonraki dönüş",
       juzGridTitle: "Cüzler",
-      juzGridHelp: "Bir cüze dokun, aktif olsun. Uzun bas veya alttaki anahtarı kullan.",
+      juzGridHelp: "Bir cüze dokun, aktif olsun. Alt kısımdaki anahtarla tamamlandı olarak işaretle.",
       activeJuzLabel: "Aktif Cüz",
-      activeJuzValue: "Döngü {{cycle}} · {{juz}}. Cüz",
+      activeJuzValue: "Dönüş {{cycle}} · {{juz}}. Cüz",
       markCompletedSwitch: "Bu cüzü tamamlandı olarak işaretle",
       resetCycleBtn: "Tüm İlerlemeyi Sıfırla",
       resetCycleConfirmTitle: "İlerlemeyi sıfırla",
       resetCycleConfirmText:
-        "Tüm 20 döngüdeki tamamlanma işaretleri silinecek. Bu işlem geri alınamaz.",
+        "Tüm 20 Dönüşteki tamamlanma işaretleri silinecek. Bu işlem geri alınamaz.",
 
       // Live summary + generic
       activeSummary: "Aktif: {{label}}",
@@ -212,9 +217,11 @@ export const tr = {
       tooSmallWarning:
         "Bu aralık çok dar. Bazı modlar için yeterli soru üretilemeyebilir.",
 
-      strictModeTitle: "Katı Mod",
-      strictModeDesc:
-        "Açık: Yanlış seçenekler de sadece bu aralıktan gelir (daha zor). Kapalı: Yanlış seçenekler tüm Kurandan gelir.",
+      strictModeTitle: "Şık Kaynağı",
+      strictModeOnDesc:
+        "Açık: Yanlış şıklar aralık dışından da gelebilir (daha kolay).",
+      strictModeOffDesc:
+        "Kapalı: Tüm şıklar yalnızca seçili aralıktan gelir (daha zor).",
 
       applyBtn: "Uygula",
       inProgressWarningTitle: "Aktif quiz iptal edilecek",

@@ -78,12 +78,18 @@ export default function SettingsScreen() {
           <SettingSwitchRow
             divider
             testID="strict-distractors-switch"
-            icon="lock-closed"
+            icon="options"
             iconColor={colors.primary}
             title={t("settings.memorizationRange.strictModeTitle")}
-            subtitle={t("settings.memorizationRange.strictModeDesc")}
-            value={settings.strictDistractors}
-            onValueChange={(v) => updateSettings({ strictDistractors: v })}
+            subtitle={
+              !settings.strictDistractors
+                ? t("settings.memorizationRange.strictModeOnDesc")
+                : t("settings.memorizationRange.strictModeOffDesc")
+            }
+            // Semantic inversion: switch ON = "wider question source"
+            // (i.e. distractors from the whole Quran allowed).
+            value={!settings.strictDistractors}
+            onValueChange={(v) => updateSettings({ strictDistractors: !v })}
           />
         </SettingSection>
 

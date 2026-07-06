@@ -20,9 +20,10 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { Button } from "@/src/components/Button";
 import { ScreenHeader } from "@/src/components/Common";
+import { IleGitLevelPicker } from "@/src/components/settings/IleGitLevelPicker";
 import { NumberStepper } from "@/src/components/settings/NumberStepper";
 import { RevisionGrid } from "@/src/components/settings/RevisionGrid";
-import { SettingSection } from "@/src/components/settings/SettingRow";
+import { SettingRow, SettingSection } from "@/src/components/settings/SettingRow";
 import { SurahMultiSelect } from "@/src/components/settings/SurahMultiSelect";
 import { useTheme } from "@/src/context/ThemeContext";
 import { TOTAL_JUZS } from "@/src/data/ayahs";
@@ -55,13 +56,19 @@ const JUZ_KINDS: KindOption[] = [
   { kind: "multiple_juz", titleKey: "settings.memorizationRange.kindMultipleJuz", descKey: "settings.memorizationRange.kindMultipleJuzDesc", icon: "layers" },
   { kind: "individual_surahs", titleKey: "settings.memorizationRange.kindIndividualSurahs", descKey: "settings.memorizationRange.kindIndividualSurahsDesc", icon: "list" },
 ];
-const ILE_GIT_KINDS: KindOption[] = [
-  { kind: "ile_git_1", titleKey: "settings.memorizationRange.kindIleGit1", descKey: "settings.memorizationRange.kindIleGit1Desc", icon: "flash" },
-  { kind: "ile_git_2", titleKey: "settings.memorizationRange.kindIleGit2", descKey: "settings.memorizationRange.kindIleGit2Desc", icon: "flash" },
-  { kind: "ile_git_3", titleKey: "settings.memorizationRange.kindIleGit3", descKey: "settings.memorizationRange.kindIleGit3Desc", icon: "flash" },
-  { kind: "ile_git_5", titleKey: "settings.memorizationRange.kindIleGit5", descKey: "settings.memorizationRange.kindIleGit5Desc", icon: "flash" },
-  { kind: "ile_git_10", titleKey: "settings.memorizationRange.kindIleGit10", descKey: "settings.memorizationRange.kindIleGit10Desc", icon: "flash" },
-];
+
+// Human-readable label for the currently-selected İle Git level, used as
+// the subtitle of the collapsed "Dönüş Modu" row.
+function ileGitLabel(kind: MemorizationRangeKind | null): string | null {
+  switch (kind) {
+    case "ile_git_1": return t("settings.memorizationRange.kindIleGit1");
+    case "ile_git_2": return t("settings.memorizationRange.kindIleGit2");
+    case "ile_git_3": return t("settings.memorizationRange.kindIleGit3");
+    case "ile_git_5": return t("settings.memorizationRange.kindIleGit5");
+    case "ile_git_10": return t("settings.memorizationRange.kindIleGit10");
+    default: return null;
+  }
+}
 
 const SCOPE_SIZE_WARN_THRESHOLD = 8;
 
@@ -74,6 +81,7 @@ export default function MemorizationRangeScreen() {
   const [inProgressWarn, setInProgressWarn] = useState(false);
   const [surahPickerOpen, setSurahPickerOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
+  const [ileGitPickerOpen, setIleGitPickerOpen] = useState(false);
 
   const scope = useMemo(
     () => computeScope(draft, settings.revisionCycle),
@@ -190,11 +198,27 @@ export default function MemorizationRangeScreen() {
         <SettingSection title={t("settings.memorizationRange.juzHeader")}>
           {renderKindGroup(JUZ_KINDS)}
         </SettingSection>
+
+        {/* Dönüş Modu — single collapsed row that opens a picker modal */}
         <SettingSection
           title={t("settings.memorizationRange.ileGitHeader")}
           footer={t("settings.memorizationRange.ileGitFooter")}
         >
-          {renderKindGroup(ILE_GIT_KINDS)}
+          <SettingRow
+            testID="open-ilegit-picker"
+            icon="flash"
+            iconColor={currentIleGit ? colors.primary : colors.secondary}
+            title={t("settings.memorizationRange.donusModuRowTitle")}
+            subtitle={
+              currentIleGit
+                ? t("settings.memorizationRange.donusModuActive", {
+                    label: ileGitLabel(draft.kind) ?? "",
+                  })
+                : t("settings.memorizationRange.donusModuNotSelected")
+            }
+            showChevron
+            onPress={() => setIleGitPickerOpen(true)}
+          />
         </SettingSection>
 
         {/* ── Kind-specific inputs ── */}
@@ -261,22 +285,23 @@ export default function MemorizationRangeScreen() {
           </SettingSection>
         ) : null}
 
-        {/* ── Revision Cycle grid (İle Git only) ── */}
+        {/* ── Revision grid (İle Git only) — no section title per user request ── */}
         {currentIleGit ? (
-          <SettingSection
-            title={t("settings.memorizationRange.cycleTitle")}
-            footer={t("settings.memorizationRange.cycleSubtitle")}
+          <View
+            style={[
+              styles.gridCard,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
           >
-            <View style={styles.padded}>
-              <Text
-                testID="revision-total"
-                style={[styles.totalHeader, { color: colors.textPrimary }]}
-              >
-                {t("settings.memorizationRange.totalCompletedGlobal", {
-                  done: total,
-                  max: TOTAL_REVISION_CYCLES * TOTAL_JUZS,
-                })}
-              </Text>
+            <Text
+              testID="revision-total"
+              style={[styles.totalHeader, { color: colors.textPrimary }]}
+            >
+              {t("settings.memorizationRange.totalCompletedGlobal", {
+                done: total,
+                max: TOTAL_REVISION_CYCLES * TOTAL_JUZS,
+              })}
+            </Text>
 
               {/* Cycle stepper */}
               <View style={styles.cycleRow}>
@@ -383,8 +408,7 @@ export default function MemorizationRangeScreen() {
                   {t("settings.memorizationRange.resetCycleBtn")}
                 </Text>
               </TouchableOpacity>
-            </View>
-          </SettingSection>
+          </View>
         ) : null}
 
         {/* ── Live scope summary ── */}
@@ -441,6 +465,16 @@ export default function MemorizationRangeScreen() {
         onDone={(surahs) => {
           patch({ surahs });
           setSurahPickerOpen(false);
+        }}
+      />
+
+      <IleGitLevelPicker
+        visible={ileGitPickerOpen}
+        currentKind={draft.kind}
+        onCancel={() => setIleGitPickerOpen(false)}
+        onSelect={(kind) => {
+          setKind(kind);
+          setIleGitPickerOpen(false);
         }}
       />
 
