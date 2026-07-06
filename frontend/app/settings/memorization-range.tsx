@@ -1,12 +1,18 @@
 /**
- * Memorization Range picker screen.
+ * Memorization Range picker screen — Turkish hifz workflow.
  *
  * Route: `/settings/memorization-range`
  *
- * Lets the user pick from six preset modes (all / current juz / last 5 or
- * 10 pages / custom pages / custom juz). When the user confirms and an
- * in-progress quiz exists we ask before wiping it — a range change would
- * otherwise leave the resumed session containing out-of-scope questions.
+ * 9 range kinds grouped into 3 sections:
+ *   • Genel:      Tüm Kuran
+ *   • Cüz bazlı:  Tek Cüz, Çoklu Cüz, Belirli Sureler
+ *   • İle Git:    1/2/3/5/10 ile git — last N pages of the *current* juz
+ *                 (the juz cursor lives in RevisionCycleState so switching
+ *                 between ile_git levels keeps the same revision progress).
+ *
+ * When an ile_git kind is active the screen shows the revision cycle
+ * status (Cycle X/20, Current Juz Y) and a "Bu Cüzü Tamamladım" button
+ * that advances the cursor.
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -19,30 +25,44 @@ import { Button } from "@/src/components/Button";
 import { ScreenHeader } from "@/src/components/Common";
 import { NumberStepper } from "@/src/components/settings/NumberStepper";
 import { SettingSection } from "@/src/components/settings/SettingRow";
+import { SurahMultiSelect } from "@/src/components/settings/SurahMultiSelect";
 import { useTheme } from "@/src/context/ThemeContext";
-import { MAX_PAGE, TOTAL_JUZS } from "@/src/data/ayahs";
+import { TOTAL_JUZS } from "@/src/data/ayahs";
 import { t } from "@/src/i18n";
-import { MemorizationRange, MemorizationRangeKind } from "@/src/types";
-import { computeScope } from "@/src/utils/memorization-range";
+import { MemorizationRange, MemorizationRangeKind, TOTAL_REVISION_CYCLES } from "@/src/types";
+import {
+  advanceRevisionCycle,
+  computeScope,
+  isIleGit,
+  resetRevisionCycle,
+} from "@/src/utils/memorization-range";
 import { clearInProgress, loadInProgress } from "@/src/utils/progress";
 
-const KIND_OPTIONS: {
+interface KindOption {
   kind: MemorizationRangeKind;
   titleKey: string;
   descKey: string;
   icon: keyof typeof Ionicons.glyphMap;
-}[] = [
+}
+
+const GENERAL_KINDS: KindOption[] = [
   { kind: "all", titleKey: "settings.memorizationRange.kindAll", descKey: "settings.memorizationRange.kindAllDesc", icon: "book" },
-  { kind: "current_juz", titleKey: "settings.memorizationRange.kindCurrentJuz", descKey: "settings.memorizationRange.kindCurrentJuzDesc", icon: "library" },
-  { kind: "last_5_pages", titleKey: "settings.memorizationRange.kindLast5", descKey: "settings.memorizationRange.kindLast5Desc", icon: "bookmark" },
-  { kind: "last_10_pages", titleKey: "settings.memorizationRange.kindLast10", descKey: "settings.memorizationRange.kindLast10Desc", icon: "bookmarks" },
-  { kind: "custom_pages", titleKey: "settings.memorizationRange.kindCustomPages", descKey: "settings.memorizationRange.kindCustomPagesDesc", icon: "document-text" },
-  { kind: "custom_juz", titleKey: "settings.memorizationRange.kindCustomJuz", descKey: "settings.memorizationRange.kindCustomJuzDesc", icon: "layers" },
 ];
 
-// Minimum ayah count considered "healthy" for a quiz session. If the
-// computed scope has fewer than this many ayahs we surface a warning
-// (never block — hifz students should be allowed tight scopes).
+const JUZ_KINDS: KindOption[] = [
+  { kind: "single_juz", titleKey: "settings.memorizationRange.kindSingleJuz", descKey: "settings.memorizationRange.kindSingleJuzDesc", icon: "library" },
+  { kind: "multiple_juz", titleKey: "settings.memorizationRange.kindMultipleJuz", descKey: "settings.memorizationRange.kindMultipleJuzDesc", icon: "layers" },
+  { kind: "individual_surahs", titleKey: "settings.memorizationRange.kindIndividualSurahs", descKey: "settings.memorizationRange.kindIndividualSurahsDesc", icon: "list" },
+];
+
+const ILE_GIT_KINDS: KindOption[] = [
+  { kind: "ile_git_1", titleKey: "settings.memorizationRange.kindIleGit1", descKey: "settings.memorizationRange.kindIleGit1Desc", icon: "flash" },
+  { kind: "ile_git_2", titleKey: "settings.memorizationRange.kindIleGit2", descKey: "settings.memorizationRange.kindIleGit2Desc", icon: "flash" },
+  { kind: "ile_git_3", titleKey: "settings.memorizationRange.kindIleGit3", descKey: "settings.memorizationRange.kindIleGit3Desc", icon: "flash" },
+  { kind: "ile_git_5", titleKey: "settings.memorizationRange.kindIleGit5", descKey: "settings.memorizationRange.kindIleGit5Desc", icon: "flash" },
+  { kind: "ile_git_10", titleKey: "settings.memorizationRange.kindIleGit10", descKey: "settings.memorizationRange.kindIleGit10Desc", icon: "flash" },
+];
+
 const SCOPE_SIZE_WARN_THRESHOLD = 8;
 
 export default function MemorizationRangeScreen() {
@@ -50,20 +70,25 @@ export default function MemorizationRangeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  // Local draft. We only persist when the user taps "Apply" so partial
-  // edits don't affect quizzes mid-configuration.
   const [draft, setDraft] = useState<MemorizationRange>(settings.memorizationRange);
   const [inProgressWarn, setInProgressWarn] = useState(false);
+  const [surahPickerOpen, setSurahPickerOpen] = useState(false);
+  const [completeJuzOpen, setCompleteJuzOpen] = useState(false);
+  const [completeJuzDone, setCompleteJuzDone] = useState<{ prev: number; next: number } | null>(null);
+  const [cycleDone, setCycleDone] = useState<{ prevCycle: number; nextCycle: number } | null>(null);
 
-  const scope = useMemo(() => computeScope(draft), [draft]);
+  const scope = useMemo(
+    () => computeScope(draft, settings.revisionCycle),
+    [draft, settings.revisionCycle],
+  );
   const tooSmall = scope.ayahs.length < SCOPE_SIZE_WARN_THRESHOLD && !scope.isAll;
   const hasChanged = JSON.stringify(draft) !== JSON.stringify(settings.memorizationRange);
+  const currentIleGit = isIleGit(draft.kind);
 
   const setKind = (kind: MemorizationRangeKind) => setDraft((d) => ({ ...d, kind }));
   const patch = (p: Partial<MemorizationRange>) => setDraft((d) => ({ ...d, ...p }));
 
   const apply = async () => {
-    // If there is an unfinished quiz, ask before invalidating it.
     const existing = await loadInProgress();
     if (existing) {
       setInProgressWarn(true);
@@ -77,6 +102,62 @@ export default function MemorizationRangeScreen() {
     await updateSettings({ memorizationRange: draft });
     router.back();
   };
+
+  const completeCurrentJuz = async () => {
+    const prevJuz = settings.revisionCycle.currentJuz;
+    const prevCycle = settings.revisionCycle.currentCycle;
+    const next = advanceRevisionCycle(settings.revisionCycle, TOTAL_REVISION_CYCLES);
+    await updateSettings({ revisionCycle: next });
+    setCompleteJuzOpen(false);
+    if (next.currentCycle !== prevCycle) {
+      setCycleDone({ prevCycle, nextCycle: next.currentCycle });
+    } else {
+      setCompleteJuzDone({ prev: prevJuz, next: next.currentJuz });
+    }
+  };
+
+  const resetCycle = async () => {
+    await updateSettings({ revisionCycle: resetRevisionCycle() });
+  };
+
+  const renderKindGroup = (options: KindOption[]) =>
+    options.map((opt, i) => {
+      const active = draft.kind === opt.kind;
+      return (
+        <TouchableOpacity
+          key={opt.kind}
+          testID={`range-kind-${opt.kind}`}
+          onPress={() => setKind(opt.kind)}
+          activeOpacity={0.7}
+          style={[
+            styles.kindRow,
+            i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+          ]}
+        >
+          <View
+            style={[
+              styles.kindIcon,
+              { backgroundColor: active ? colors.primary : colors.surfaceSecondary },
+            ]}
+          >
+            <Ionicons name={opt.icon} size={18} color={active ? "#fff" : colors.textPrimary} />
+          </View>
+          <View style={styles.kindBody}>
+            <Text style={[styles.kindTitle, { color: colors.textPrimary }]}>
+              {t(opt.titleKey as never)}
+            </Text>
+            <Text style={[styles.kindDesc, { color: colors.textSecondary }]}>
+              {t(opt.descKey as never)}
+            </Text>
+          </View>
+          <Ionicons
+            name={active ? "radio-button-on" : "radio-button-off"}
+            size={22}
+            color={active ? colors.primary : colors.border}
+          />
+        </TouchableOpacity>
+      );
+    });
 
   return (
     <SafeAreaView
@@ -94,113 +175,43 @@ export default function MemorizationRangeScreen() {
           {t("settings.memorizationRange.description")}
         </Text>
 
-        {/* ── Kind picker ── */}
-        <SettingSection title={t("settings.memorizationRange.kindLabel")}>
-          {KIND_OPTIONS.map((opt, i) => {
-            const active = draft.kind === opt.kind;
-            return (
-              <TouchableOpacity
-                key={opt.kind}
-                testID={`range-kind-${opt.kind}`}
-                onPress={() => setKind(opt.kind)}
-                activeOpacity={0.7}
-                style={[
-                  styles.kindRow,
-                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.kindIcon,
-                    {
-                      backgroundColor: active ? colors.primary : colors.surfaceSecondary,
-                    },
-                  ]}
-                >
-                  <Ionicons name={opt.icon} size={18} color={active ? "#fff" : colors.textPrimary} />
-                </View>
-                <View style={styles.kindBody}>
-                  <Text style={[styles.kindTitle, { color: colors.textPrimary }]}>
-                    {t(opt.titleKey as never)}
-                  </Text>
-                  <Text style={[styles.kindDesc, { color: colors.textSecondary }]}>
-                    {t(opt.descKey as never)}
-                  </Text>
-                </View>
-                <Ionicons
-                  name={active ? "radio-button-on" : "radio-button-off"}
-                  size={22}
-                  color={active ? colors.primary : colors.border}
-                />
-              </TouchableOpacity>
-            );
-          })}
+        {/* ── Three grouped kind lists ── */}
+        <SettingSection title={t("settings.memorizationRange.generalHeader")}>
+          {renderKindGroup(GENERAL_KINDS)}
+        </SettingSection>
+
+        <SettingSection title={t("settings.memorizationRange.juzHeader")}>
+          {renderKindGroup(JUZ_KINDS)}
+        </SettingSection>
+
+        <SettingSection
+          title={t("settings.memorizationRange.ileGitHeader")}
+          footer={t("settings.memorizationRange.ileGitFooter")}
+        >
+          {renderKindGroup(ILE_GIT_KINDS)}
         </SettingSection>
 
         {/* ── Kind-specific inputs ── */}
-        {draft.kind === "current_juz" ? (
+        {draft.kind === "single_juz" ? (
           <SettingSection
-            title={t("settings.memorizationRange.currentJuzLabel")}
-            footer={t("settings.memorizationRange.currentJuzHelp")}
+            title={t("settings.memorizationRange.singleJuzLabel")}
+            footer={t("settings.memorizationRange.singleJuzHelp")}
           >
             <View style={styles.padded}>
               <NumberStepper
-                testID="range-current-juz"
-                value={draft.currentJuz ?? 30}
+                testID="range-single-juz"
+                value={draft.singleJuz ?? 1}
                 min={1}
                 max={TOTAL_JUZS}
                 suffix={t("common.juz")}
-                onChange={(v) => patch({ currentJuz: v })}
+                onChange={(v) => patch({ singleJuz: v })}
               />
             </View>
           </SettingSection>
         ) : null}
 
-        {(draft.kind === "last_5_pages" || draft.kind === "last_10_pages") ? (
-          <SettingSection
-            title={t("settings.memorizationRange.currentPageLabel")}
-            footer={t("settings.memorizationRange.pickerHint")}
-          >
-            <View style={styles.padded}>
-              <NumberStepper
-                testID="range-current-page"
-                value={draft.currentPage ?? MAX_PAGE}
-                min={1}
-                max={MAX_PAGE}
-                suffix={t("common.page")}
-                onChange={(v) => patch({ currentPage: v })}
-              />
-            </View>
-          </SettingSection>
-        ) : null}
-
-        {draft.kind === "custom_pages" ? (
-          <SettingSection title={t("settings.memorizationRange.pageRangeLabel")}>
-            <View style={[styles.padded, { gap: 14 }]}>
-              <NumberStepper
-                testID="range-page-start"
-                label={t("settings.memorizationRange.pageStartLabel")}
-                value={draft.pageStart ?? 1}
-                min={1}
-                max={MAX_PAGE}
-                suffix={t("common.page")}
-                onChange={(v) => patch({ pageStart: v })}
-              />
-              <NumberStepper
-                testID="range-page-end"
-                label={t("settings.memorizationRange.pageEndLabel")}
-                value={draft.pageEnd ?? MAX_PAGE}
-                min={1}
-                max={MAX_PAGE}
-                suffix={t("common.page")}
-                onChange={(v) => patch({ pageEnd: v })}
-              />
-            </View>
-          </SettingSection>
-        ) : null}
-
-        {draft.kind === "custom_juz" ? (
-          <SettingSection title={t("settings.memorizationRange.juzRangeLabel")}>
+        {draft.kind === "multiple_juz" ? (
+          <SettingSection title={t("settings.memorizationRange.multipleJuzLabel")}>
             <View style={[styles.padded, { gap: 14 }]}>
               <NumberStepper
                 testID="range-juz-start"
@@ -224,6 +235,89 @@ export default function MemorizationRangeScreen() {
           </SettingSection>
         ) : null}
 
+        {draft.kind === "individual_surahs" ? (
+          <SettingSection title={t("settings.memorizationRange.surahsLabel")}>
+            <View style={styles.padded}>
+              <Text style={[styles.summaryText, { color: colors.textSecondary, marginBottom: 10 }]}>
+                {draft.surahs && draft.surahs.length > 0
+                  ? t("settings.memorizationRange.surahsSelected", { count: draft.surahs.length })
+                  : t("settings.memorizationRange.surahsNone")}
+              </Text>
+              <Button
+                testID="open-surah-picker"
+                title={t("settings.memorizationRange.surahsSelectBtn")}
+                variant="secondary"
+                fullWidth
+                icon={<Ionicons name="list" size={16} color={colors.textPrimary} />}
+                onPress={() => setSurahPickerOpen(true)}
+              />
+            </View>
+          </SettingSection>
+        ) : null}
+
+        {/* ── Revision cycle status (ile_git only) ── */}
+        {currentIleGit ? (
+          <SettingSection title={t("settings.memorizationRange.cycleTitle")}>
+            <View style={styles.padded}>
+              <View style={styles.cycleHeaderRow}>
+                <View
+                  style={[
+                    styles.cycleBadge,
+                    { backgroundColor: colors.primary + "1F", borderColor: colors.primary },
+                  ]}
+                >
+                  <Ionicons name="repeat" size={14} color={colors.primary} />
+                  <Text style={[styles.cycleBadgeText, { color: colors.primary }]}>
+                    {t("settings.memorizationRange.cycleActive", {
+                      cycle: settings.revisionCycle.currentCycle,
+                      total: TOTAL_REVISION_CYCLES,
+                    })}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  testID="range-cycle-reset"
+                  onPress={resetCycle}
+                  hitSlop={10}
+                  style={[styles.resetIcon, { borderColor: colors.border }]}
+                >
+                  <Ionicons name="refresh" size={14} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+
+              <View
+                style={[
+                  styles.currentJuzCard,
+                  { backgroundColor: colors.surfaceSecondary, borderColor: colors.border },
+                ]}
+              >
+                <Text style={[styles.currentJuzLabel, { color: colors.textSecondary }]}>
+                  {t("settings.memorizationRange.currentJuzTitle")}
+                </Text>
+                <Text style={[styles.currentJuzValue, { color: colors.textPrimary }]}>
+                  {t("settings.memorizationRange.currentJuzValue", {
+                    juz: settings.revisionCycle.currentJuz,
+                  })}
+                </Text>
+                <Text style={[styles.totalCompleted, { color: colors.textSecondary }]}>
+                  {t("settings.memorizationRange.totalCompleted", {
+                    count: settings.revisionCycle.totalJuzCompleted,
+                  })}
+                </Text>
+              </View>
+
+              <View style={{ height: 12 }} />
+
+              <Button
+                testID="range-complete-juz"
+                title={t("settings.memorizationRange.completeJuzBtn")}
+                fullWidth
+                icon={<Ionicons name="checkmark-circle" size={18} color={colors.textOnPrimary} />}
+                onPress={() => setCompleteJuzOpen(true)}
+              />
+            </View>
+          </SettingSection>
+        ) : null}
+
         {/* ── Live scope summary ── */}
         <View
           style={[
@@ -233,7 +327,7 @@ export default function MemorizationRangeScreen() {
           testID="range-summary"
         >
           <Ionicons
-            name={scope.isAll ? "book" : "compass"}
+            name={scope.isAll ? "book" : currentIleGit ? "flash" : "compass"}
             size={20}
             color={colors.secondary}
           />
@@ -270,52 +364,141 @@ export default function MemorizationRangeScreen() {
         />
       </ScrollView>
 
+      {/* Surah picker modal */}
+      <SurahMultiSelect
+        visible={surahPickerOpen}
+        initialSelection={draft.surahs ?? []}
+        onCancel={() => setSurahPickerOpen(false)}
+        onDone={(surahs) => {
+          patch({ surahs });
+          setSurahPickerOpen(false);
+        }}
+      />
+
+      {/* Complete Juz confirmation */}
+      <SmallDialog
+        visible={completeJuzOpen}
+        icon="checkmark-circle"
+        iconColor={colors.primary}
+        title={t("settings.memorizationRange.completeJuzConfirmTitle")}
+        text={t("settings.memorizationRange.completeJuzConfirmText", {
+          juz: settings.revisionCycle.currentJuz,
+        })}
+        cancelText={t("common.cancel")}
+        confirmText={t("common.ok")}
+        onCancel={() => setCompleteJuzOpen(false)}
+        onConfirm={completeCurrentJuz}
+      />
+
+      {/* Juz Completed toast */}
+      <SmallDialog
+        visible={completeJuzDone !== null}
+        icon="trophy"
+        iconColor={colors.secondary}
+        title={t("settings.memorizationRange.completeJuzDoneTitle")}
+        text={
+          completeJuzDone
+            ? t("settings.memorizationRange.completeJuzDoneText", {
+                prev: completeJuzDone.prev,
+                next: completeJuzDone.next,
+              })
+            : ""
+        }
+        confirmText={t("common.ok")}
+        onConfirm={() => setCompleteJuzDone(null)}
+      />
+
+      {/* Cycle finished toast */}
+      <SmallDialog
+        visible={cycleDone !== null}
+        icon="ribbon"
+        iconColor={colors.secondary}
+        title={t("settings.memorizationRange.cycleFinishedTitle")}
+        text={
+          cycleDone
+            ? t("settings.memorizationRange.cycleFinishedText", {
+                cycle: cycleDone.prevCycle,
+                next: cycleDone.nextCycle,
+              })
+            : ""
+        }
+        confirmText={t("common.ok")}
+        onConfirm={() => setCycleDone(null)}
+      />
+
       {/* In-progress warning modal */}
-      <Modal
-        transparent
-        animationType="fade"
+      <SmallDialog
         visible={inProgressWarn}
-        onRequestClose={() => setInProgressWarn(false)}
-      >
-        <View style={[styles.overlay, { backgroundColor: colors.overlay }]}>
-          <View
-            style={[
-              styles.dialog,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <View style={[styles.dialogIcon, { backgroundColor: colors.secondary + "1F" }]}>
-              <Ionicons name="warning" size={26} color={colors.secondary} />
-            </View>
-            <Text style={[styles.dialogTitle, { color: colors.textPrimary }]}>
-              {t("settings.memorizationRange.inProgressWarningTitle")}
-            </Text>
-            <Text style={[styles.dialogText, { color: colors.textSecondary }]}>
-              {t("settings.memorizationRange.inProgressWarningText")}
-            </Text>
-            <View style={styles.dialogBtns}>
-              <Button
-                testID="range-in-progress-cancel"
-                title={t("settings.memorizationRange.inProgressCancel")}
-                variant="secondary"
-                fullWidth
-                onPress={() => setInProgressWarn(false)}
-              />
-              <View style={{ height: 8 }} />
-              <Button
-                testID="range-in-progress-confirm"
-                title={t("settings.memorizationRange.inProgressContinue")}
-                fullWidth
-                onPress={async () => {
-                  setInProgressWarn(false);
-                  await commit();
-                }}
-              />
-            </View>
+        icon="warning"
+        iconColor={colors.secondary}
+        title={t("settings.memorizationRange.inProgressWarningTitle")}
+        text={t("settings.memorizationRange.inProgressWarningText")}
+        cancelText={t("settings.memorizationRange.inProgressCancel")}
+        confirmText={t("settings.memorizationRange.inProgressContinue")}
+        onCancel={() => setInProgressWarn(false)}
+        onConfirm={async () => {
+          setInProgressWarn(false);
+          await commit();
+        }}
+      />
+    </SafeAreaView>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────
+// Small reusable dialog. Kept inline to avoid a new file for a trivial
+// component — if a third screen needs it we'll extract it.
+// ─────────────────────────────────────────────────────────────────
+interface DialogProps {
+  visible: boolean;
+  icon: keyof typeof Ionicons.glyphMap;
+  iconColor: string;
+  title: string;
+  text: string;
+  cancelText?: string;
+  confirmText: string;
+  onCancel?: () => void;
+  onConfirm: () => void;
+}
+
+function SmallDialog({
+  visible,
+  icon,
+  iconColor,
+  title,
+  text,
+  cancelText,
+  confirmText,
+  onCancel,
+  onConfirm,
+}: DialogProps) {
+  const { colors } = useTheme();
+  return (
+    <Modal transparent animationType="fade" visible={visible} onRequestClose={onCancel ?? onConfirm}>
+      <View style={[styles.overlay, { backgroundColor: colors.overlay }]}>
+        <View
+          style={[
+            styles.dialog,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <View style={[styles.dialogIcon, { backgroundColor: iconColor + "1F" }]}>
+            <Ionicons name={icon} size={26} color={iconColor} />
+          </View>
+          <Text style={[styles.dialogTitle, { color: colors.textPrimary }]}>{title}</Text>
+          <Text style={[styles.dialogText, { color: colors.textSecondary }]}>{text}</Text>
+          <View style={styles.dialogBtns}>
+            {onCancel && cancelText ? (
+              <>
+                <Button title={cancelText} variant="secondary" fullWidth onPress={onCancel} />
+                <View style={{ height: 8 }} />
+              </>
+            ) : null}
+            <Button title={confirmText} fullWidth onPress={onConfirm} />
           </View>
         </View>
-      </Modal>
-    </SafeAreaView>
+      </View>
+    </Modal>
   );
 }
 
@@ -329,16 +512,16 @@ const styles = StyleSheet.create({
     marginTop: -4,
   },
   kindRow: {
-    minHeight: 66,
+    minHeight: 62,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 11,
     gap: 12,
   },
   kindIcon: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
@@ -355,6 +538,49 @@ const styles = StyleSheet.create({
   },
   padded: {
     padding: 14,
+  },
+  cycleHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  cycleBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  cycleBadgeText: { fontSize: 12, fontWeight: "700" },
+  resetIcon: {
+    width: 30, height: 30,
+    borderRadius: 8, borderWidth: 1,
+    alignItems: "center", justifyContent: "center",
+  },
+  currentJuzCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    alignItems: "center",
+  },
+  currentJuzLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+  },
+  currentJuzValue: {
+    fontSize: 30,
+    fontWeight: "800",
+    marginTop: 4,
+    letterSpacing: -0.5,
+  },
+  totalCompleted: {
+    fontSize: 12,
+    marginTop: 6,
   },
   summary: {
     marginTop: 8,

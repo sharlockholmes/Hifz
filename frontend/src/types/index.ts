@@ -54,40 +54,60 @@ export interface DailyStats {
 }
 
 // ---- Memorization Range (Ezber Aralığı) ----
-// Lets a hifz student restrict all quiz questions to a specific portion of the
-// Mushaf they are currently memorising, e.g. "last 5 pages" for the traditional
-// 5-page daily revision method.
+// Turkish hifz revision workflow. The user picks *which* portion of the
+// Mushaf the quiz should draw from, using one of the classic Turkish hifz
+// methods (e.g. "10 ile git" — last 10 pages of each juz, cycled through
+// juz-by-juz in ordered revision cycles).
 export type MemorizationRangeKind =
-  | "all" // Entire Quran (default)
-  | "current_juz" // Just the juz the user is currently studying
-  | "last_5_pages" // Anchor page and the 4 pages preceding it
-  | "last_10_pages" // Anchor page and the 9 pages preceding it
-  | "custom_pages" // Explicit page range
-  | "custom_juz"; // Explicit juz range
+  | "all" // Tüm Kuran
+  | "single_juz" // Tek Cüz
+  | "multiple_juz" // Çoklu Cüz (aralık)
+  | "individual_surahs" // Belirli Sureler
+  | "ile_git_1" // 1 ile git — her cüzün son 1 sayfası
+  | "ile_git_2" // 2 ile git
+  | "ile_git_3" // 3 ile git
+  | "ile_git_5" // 5 ile git
+  | "ile_git_10"; // 10 ile git
 
 export interface MemorizationRange {
   kind: MemorizationRangeKind;
-  // Anchor page — the user's "current" Mushaf page (bookmark).
-  // Used by last_5_pages, last_10_pages and as a default for custom_pages.
-  currentPage?: number;
-  // Used by current_juz
-  currentJuz?: number;
-  // Used by custom_pages
-  pageStart?: number;
-  pageEnd?: number;
-  // Used by custom_juz
+  // Used by single_juz
+  singleJuz?: number;
+  // Used by multiple_juz
   juzStart?: number;
   juzEnd?: number;
+  // Used by individual_surahs — 1-based surah numbers
+  surahs?: number[];
+}
+
+/**
+ * Revision cycle progress for the "İle Git" methods. Independent of which
+ * ile_git level (1/2/3/5/10) is currently active — the student may switch
+ * between levels while keeping their overall cycle & juz progress. Every
+ * `MemorizationRange.kind === "ile_git_*"` uses the same cursor.
+ *
+ * There are 20 revision cycles in the traditional Turkish hifz workflow;
+ * once cycle 20 is exhausted the app stays at cycle 20 (user resets manually).
+ */
+export interface RevisionCycleState {
+  currentCycle: number; // 1..20
+  currentJuz: number; // 1..30 — the next juz to revise
+  totalJuzCompleted: number; // running total across all cycles (for stats)
+  lastCompletedAt?: number; // ms epoch of the most recent "Juz X completed" tap
 }
 
 export const DEFAULT_MEMORIZATION_RANGE: MemorizationRange = {
   kind: "all",
-  currentPage: 604, // last Mushaf page — reasonable default anchor
-  currentJuz: 30,
-  pageStart: 1,
-  pageEnd: 604,
+  singleJuz: 30,
   juzStart: 1,
   juzEnd: 30,
+  surahs: [],
+};
+
+export const DEFAULT_REVISION_CYCLE: RevisionCycleState = {
+  currentCycle: 1,
+  currentJuz: 1,
+  totalJuzCompleted: 0,
 };
 
 export interface AppSettings {
@@ -96,6 +116,7 @@ export interface AppSettings {
   difficulty: Difficulty;
   soundEnabled: boolean;
   memorizationRange: MemorizationRange;
+  revisionCycle: RevisionCycleState;
   /** When true, distractor options are restricted to the memorization
    *  range too. When false (default), distractors can be pulled from
    *  the entire Quran so the four options are always distinct. */
@@ -108,8 +129,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   difficulty: "medium",
   soundEnabled: true,
   memorizationRange: DEFAULT_MEMORIZATION_RANGE,
+  revisionCycle: DEFAULT_REVISION_CYCLE,
   strictDistractors: false,
 };
+
+export const TOTAL_REVISION_CYCLES = 20;
 
 // In-progress session for resume feature
 export interface InProgressSession {

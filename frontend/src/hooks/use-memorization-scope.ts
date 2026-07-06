@@ -18,10 +18,10 @@ import { AyahScope, computeScope } from "@/src/utils/memorization-range";
 export function useMemorizationScope(): AyahScope {
   const { settings } = useTheme();
   return useMemo(
-    () => computeScope(settings.memorizationRange),
+    () => computeScope(settings.memorizationRange, settings.revisionCycle),
     // Compare by JSON so nested-object references from AsyncStorage don't
     // cause infinite recomputes — the values themselves are small.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(settings.memorizationRange)],
+    [JSON.stringify(settings.memorizationRange), JSON.stringify(settings.revisionCycle)],
   );
 }

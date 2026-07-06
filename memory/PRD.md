@@ -16,8 +16,8 @@ A Turkish-language mobile app (React Native + Expo, Android-first) that helps Hi
    - Sonraki Ayet (find next ayah)
    - Sure Bulma (which surah)
    - Cüz Bulma (which juz)
-   - Sayfa Bulma (which page)
-   - Benzer Ayetler (similar ayahs — mütaşabih)
+   - Sayfa Başı Bulma (which page starts with this ayah)
+   - Sayfa Sonu Bulma (which page ends with this ayah)
 3. **Exam Mode** — Timed (10 min) realistic exam, 15 random questions across modes, pass mark 70%, full result report.
 4. **Mistake Notebook** — Auto-stores wrong answers, allows "Practice only mistakes" sessions, removes a mistake automatically once answered correctly.
 5. **Statistics** — Total / correct / wrong / accuracy / daily streak. Period toggle: Week, Month, All. Native bar chart highlights best day in gold.
@@ -31,28 +31,47 @@ A Turkish-language mobile app (React Native + Expo, Android-first) that helps Hi
 - Touch targets >= 48px, fully rounded primary buttons.
 
 ## Data
-- Sample database: 100+ ayahs from Juz 30 across 19 surahs (Nebe, Naziat, Duha, İnşirah, Kadir, Zilzal, Adiyat, Asr, Hümeze, Fil, Kureyş, Maun, Kevser, Kafirun, Nasr, Tebbet, İhlas, Felak, Nas).
-- Each ayah: Arabic text, Turkish meal, surah, juz, page number (Madinah mushaf).
-- Similar/mütaşabih pairs explicitly modelled for the Benzer Ayetler mode.
-- Architecture: JSON-style typed arrays in `src/data/ayahs.ts` — easily expandable to full Quran later.
+- **Full Quran database**: all 114 surahs, 30 juz, 604 pages, 6236 ayahs. Bundled locally as `src/data/quran.json`.
+- Each ayah: Arabic text (Uthmani script), surah name/number, ayah number, juz, page number (Madinah Mushaf), ruku, hizb.
+- Waqf annotations (U+06D6–U+06ED) preserved for Mushaf authenticity — shrunk in-line via central `ArabicText` component.
+- Architecture: typed arrays + indexes in `src/data/ayahs.ts`. Repository-backed persistence with clean cloud-sync interface (`src/repositories/`).
+
+## Memorization Range (Ezber Aralığı) — Turkish Hifz Workflow
+Every quiz mode & the Exam respect the user's selected memorization range. 9 kinds grouped into 3 categories:
+- **Genel**: Tüm Kuran (default)
+- **Cüz Bazlı**: Tek Cüz · Çoklu Cüz (aralık) · Belirli Sureler (multi-select)
+- **İle Git Metodu** (classic Turkish hifz): 1 / 2 / 3 / 5 / 10 ile git — quiz only the LAST N pages of the juz currently being revised.
+- **Revision Cycle**: When any İle Git kind is active the app tracks a revision cursor (Cycle 1–20, Current Juz 1–30). User taps "Bu Cüzü Tamamladım" to manually advance to the next juz. Cycle rolls over after Juz 30.
+- **Strict distractor mode** optional toggle: force wrong answer options to also come only from the active range.
+
+## Architecture (Phase 0 foundations)
+- **Repository layer** (`src/repositories/`) — interfaces + local (AsyncStorage) implementations. Swappable with cloud sync later without touching screens.
+- **Feature flags** (`src/config/feature-flags.ts`) — arabicFontSelectionEnabled, mushafImagesEnabled, adsEnabled, premiumEnabled, cloudSyncEnabled, accountsEnabled, gamificationEnabled. All off by default.
+- **Service stubs** (`src/services/`) — AdService, PremiumService, CloudSyncService. Safe no-ops until flags flip.
+- **Mushaf provider** (`src/mushaf/`) — text provider active; image provider stub placeholder for future Madinah Mushaf page renderings.
+- **i18n** (`src/i18n/`) — dotted-key catalog, Turkish only for now. Interpolation syntax mirrors i18next so we can swap engines free.
+- **Central Arabic text engine** (`src/components/arabic/ArabicText.tsx`) — memoised, waqf-aware, variant-based tokens (`src/theme/typography.ts`).
 
 ## Storage
-- All user data persisted locally via AsyncStorage (`@/src/utils/storage`).
-- Keys: settings, daily stats, sessions history, mistake notebook, last session.
-- No authentication required. Future-ready for cloud sync.
+- All user data persisted locally via AsyncStorage through the repository layer.
+- Schema versioned via `STORAGE_KEYS` constants; forward-compat migrations handled in `LocalSettingsRepository.load()`.
+- No authentication required. Cloud sync path scaffolded but disabled by feature flag.
 
 ## Tech Stack
 - Expo Router 6 (file-based, typed routes)
 - React 19 / React Native 0.81
-- TypeScript
+- TypeScript strict mode
 - expo-haptics, expo-linear-gradient, react-native-safe-area-context
 - No external chart library — custom native bar chart component.
+- No external state manager — feature-scoped React contexts + repository pattern.
 
 ## Out of Scope (v1)
-- Cloud sync / accounts
+- Cloud sync / accounts (architecture ready, feature flag off)
 - Audio recitation playback
-- Full Quran database (only Juz 30 sample)
-- AI-based question generation
+- Ads / premium (architecture ready, feature flags off)
+- Real Madinah Mushaf page images (architecture ready, `mushafImagesEnabled` off)
+- Alternative Arabic fonts (Naskh/IndoPak — architecture ready, `arabicFontSelectionEnabled` off)
+- Similar Ayat / mütaşabih mode (explicitly removed from v1 per user decision; may return in a future version with a redesigned data model)
 
 ## Smart Business Enhancement Idea
 - **Daily Streak + Hatim Goal Tracker**: gamified 30-day streak system that nudges daily practice; perfect engagement driver and natural pathway to premium/paid hatim plans in the future.

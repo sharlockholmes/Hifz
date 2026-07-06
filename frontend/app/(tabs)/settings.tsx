@@ -71,7 +71,7 @@ export default function SettingsScreen() {
             icon="compass"
             iconColor={colors.secondary}
             title={t("settings.memorizationRange.title")}
-            subtitle={rangeBadgeLabel(settings.memorizationRange)}
+            subtitle={rangeBadgeLabel(settings.memorizationRange, settings.revisionCycle)}
             showChevron
             onPress={() => router.push("/settings/memorization-range" as never)}
           />

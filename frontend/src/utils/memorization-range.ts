@@ -1,20 +1,32 @@
 // Memorization Range (Ezber Aralığı) — computes an "AyahScope" that
 // restricts the pool of ayahs used by every quiz generator.
 //
-// Used by hifz students who want the app to only quiz them on the pages
-// they are currently revising (traditional 5-page daily lesson method).
+// Turkish hifz workflow. Nine range kinds are supported:
+//   • all                — the whole Mushaf
+//   • single_juz         — a single juz
+//   • multiple_juz       — a contiguous range of juz
+//   • individual_surahs  — an arbitrary set of surahs
+//   • ile_git_{1,2,3,5,10} — the traditional Turkish "N ile git"
+//     revision methods: quiz only the LAST N pages of the juz the
+//     student is currently revising. The juz cursor is stored in
+//     `RevisionCycleState` (not in the range object) so the student
+//     can freely switch between ile_git levels without losing progress.
 
 import {
   Ayah,
   AYAHS_BY_JUZ,
   AYAHS_BY_PAGE,
-  MAX_PAGE,
-  MIN_PAGE,
-  NON_BASMALA_AYAHS,
-  TOTAL_JUZS,
   isBasmala,
+  NON_BASMALA_AYAHS,
+  SURAHS,
+  TOTAL_JUZS,
 } from "@/src/data/ayahs";
-import { MemorizationRange } from "@/src/types";
+import {
+  DEFAULT_REVISION_CYCLE,
+  MemorizationRange,
+  MemorizationRangeKind,
+  RevisionCycleState,
+} from "@/src/types";
 
 export interface AyahScope {
   /** True when the scope covers the entire Quran — allows generators to
@@ -28,35 +40,23 @@ export interface AyahScope {
   juzs: number[];
   /** Sorted set of surahs covered. */
   surahs: number[];
-  /** Short label for badges — e.g. "Sayfa 598–602" */
+  /** Short label for badges — e.g. "10 ile git · Cüz 3" */
   label: string;
-  /** Full sentence — e.g. "Son 5 sayfa: 598–602 (30. Cüz)" */
+  /** Full sentence for the settings summary card. */
   description: string;
 }
 
-const ALL_JUZS: number[] = Array.from({ length: TOTAL_JUZS }, (_, i) => i + 1);
 const ALL_PAGES: number[] = Array.from(
   new Set(NON_BASMALA_AYAHS.map((a) => a.page)),
 ).sort((a, b) => a - b);
-
-function clampPage(p: number): number {
-  return Math.max(MIN_PAGE, Math.min(MAX_PAGE, Math.floor(p)));
-}
+const ALL_JUZS: number[] = Array.from({ length: TOTAL_JUZS }, (_, i) => i + 1);
 
 function clampJuz(j: number): number {
   return Math.max(1, Math.min(TOTAL_JUZS, Math.floor(j)));
 }
 
-function ayahsInPageRange(startPage: number, endPage: number): Ayah[] {
-  const out: Ayah[] = [];
-  for (let p = startPage; p <= endPage; p++) {
-    const list = AYAHS_BY_PAGE.get(p);
-    if (!list) continue;
-    for (const a of list) {
-      if (!isBasmala(a.arabic)) out.push(a);
-    }
-  }
-  return out;
+function surahName(n: number): string {
+  return SURAHS.find((s) => s.number === n)?.name ?? "";
 }
 
 function ayahsInJuzRange(startJuz: number, endJuz: number): Ayah[] {
@@ -68,6 +68,51 @@ function ayahsInJuzRange(startJuz: number, endJuz: number): Ayah[] {
     }
   }
   return out;
+}
+
+function ayahsInSurahs(surahs: number[]): Ayah[] {
+  const set = new Set(surahs);
+  return NON_BASMALA_AYAHS.filter((a) => set.has(a.surahNumber));
+}
+
+/** Returns the last N pages (as sorted absolute page numbers) of a juz. */
+function lastPagesOfJuz(juz: number, n: number): number[] {
+  const list = AYAHS_BY_JUZ.get(juz) || [];
+  const pages = Array.from(new Set(list.map((a) => a.page))).sort((a, b) => a - b);
+  return pages.slice(-Math.max(1, n));
+}
+
+function ayahsInPages(pages: number[]): Ayah[] {
+  const out: Ayah[] = [];
+  for (const p of pages) {
+    const list = AYAHS_BY_PAGE.get(p) || [];
+    for (const a of list) {
+      if (!isBasmala(a.arabic)) out.push(a);
+    }
+  }
+  return out;
+}
+
+/** Returns the numeric page count for an ile_git kind. */
+export function ileGitPageCount(kind: MemorizationRangeKind): number | null {
+  switch (kind) {
+    case "ile_git_1":
+      return 1;
+    case "ile_git_2":
+      return 2;
+    case "ile_git_3":
+      return 3;
+    case "ile_git_5":
+      return 5;
+    case "ile_git_10":
+      return 10;
+    default:
+      return null;
+  }
+}
+
+export function isIleGit(kind: MemorizationRangeKind): boolean {
+  return ileGitPageCount(kind) !== null;
 }
 
 function buildScope(
@@ -93,72 +138,73 @@ export function allQuranScope(): AyahScope {
 }
 
 /**
- * Build a scope from persisted settings. Never throws — if the range is
- * malformed we return the full-quran scope so quiz generation keeps working.
+ * Build a scope from the persisted range + revision cursor. Never throws —
+ * if the range is malformed we return the full-quran scope so quiz
+ * generation keeps working.
  */
-export function computeScope(range: MemorizationRange | undefined): AyahScope {
+export function computeScope(
+  range: MemorizationRange | undefined,
+  revision: RevisionCycleState | undefined,
+): AyahScope {
   if (!range || range.kind === "all") return allQuranScope();
+  const rev = revision ?? DEFAULT_REVISION_CYCLE;
 
   switch (range.kind) {
-    case "current_juz": {
-      const juz = clampJuz(range.currentJuz ?? 1);
+    case "single_juz": {
+      const juz = clampJuz(range.singleJuz ?? 1);
       const ayahs = ayahsInJuzRange(juz, juz);
       if (ayahs.length === 0) return allQuranScope();
+      return buildScope(ayahs, `${juz}. Cüz`, `Sadece ${juz}. Cüz`, false);
+    }
+
+    case "multiple_juz": {
+      const s = clampJuz(Math.min(range.juzStart ?? 1, range.juzEnd ?? TOTAL_JUZS));
+      const e = clampJuz(Math.max(range.juzStart ?? 1, range.juzEnd ?? TOTAL_JUZS));
+      const ayahs = ayahsInJuzRange(s, e);
+      if (ayahs.length === 0) return allQuranScope();
       return buildScope(
         ayahs,
-        `${juz}. Cüz`,
-        `Sadece ${juz}. Cüz`,
+        s === e ? `${s}. Cüz` : `${s}–${e}. Cüz`,
+        `Cüz aralığı: ${s}–${e}`,
         false,
       );
     }
 
-    case "last_5_pages":
-    case "last_10_pages": {
-      const size = range.kind === "last_5_pages" ? 5 : 10;
-      const anchor = clampPage(range.currentPage ?? MAX_PAGE);
-      const start = Math.max(MIN_PAGE, anchor - size + 1);
-      const end = anchor;
-      const ayahs = ayahsInPageRange(start, end);
-      if (ayahs.length === 0) return allQuranScope();
-      const juzsCovered = Array.from(new Set(ayahs.map((a) => a.juz))).sort((a, b) => a - b);
-      const juzLabel =
-        juzsCovered.length === 1
-          ? ` (${juzsCovered[0]}. Cüz)`
-          : ` (${juzsCovered[0]}–${juzsCovered[juzsCovered.length - 1]}. Cüz)`;
-      return buildScope(
-        ayahs,
-        `Son ${size} sayfa · ${start}–${end}`,
-        `Son ${size} sayfa: ${start}–${end}${juzLabel}`,
-        false,
+    case "individual_surahs": {
+      const surahs = (range.surahs ?? []).filter(
+        (n) => Number.isFinite(n) && n >= 1 && n <= 114,
       );
+      if (surahs.length === 0) return allQuranScope();
+      const ayahs = ayahsInSurahs(surahs);
+      if (ayahs.length === 0) return allQuranScope();
+      const label =
+        surahs.length === 1
+          ? `${surahName(surahs[0])} Suresi`
+          : `${surahs.length} Sure`;
+      const desc =
+        surahs.length <= 3
+          ? `Seçili sureler: ${surahs.map(surahName).join(", ")}`
+          : `${surahs.length} sure seçili`;
+      return buildScope(ayahs, label, desc, false);
     }
 
-    case "custom_pages": {
-      const rawStart = range.pageStart ?? MIN_PAGE;
-      const rawEnd = range.pageEnd ?? MAX_PAGE;
-      const start = clampPage(Math.min(rawStart, rawEnd));
-      const end = clampPage(Math.max(rawStart, rawEnd));
-      const ayahs = ayahsInPageRange(start, end);
+    case "ile_git_1":
+    case "ile_git_2":
+    case "ile_git_3":
+    case "ile_git_5":
+    case "ile_git_10": {
+      const n = ileGitPageCount(range.kind)!;
+      const juz = clampJuz(rev.currentJuz);
+      const pages = lastPagesOfJuz(juz, n);
+      const ayahs = ayahsInPages(pages);
       if (ayahs.length === 0) return allQuranScope();
+      const first = pages[0];
+      const last = pages[pages.length - 1];
+      const pageRangeLabel = first === last ? `${first}` : `${first}–${last}`;
       return buildScope(
         ayahs,
-        `Sayfa ${start}–${end}`,
-        `Özel sayfa aralığı: ${start}–${end}`,
-        false,
-      );
-    }
-
-    case "custom_juz": {
-      const rawStart = range.juzStart ?? 1;
-      const rawEnd = range.juzEnd ?? TOTAL_JUZS;
-      const start = clampJuz(Math.min(rawStart, rawEnd));
-      const end = clampJuz(Math.max(rawStart, rawEnd));
-      const ayahs = ayahsInJuzRange(start, end);
-      if (ayahs.length === 0) return allQuranScope();
-      return buildScope(
-        ayahs,
-        `${start}–${end}. Cüz`,
-        `Özel cüz aralığı: ${start}–${end}`,
+        `${n} ile git · ${juz}. Cüz`,
+        `${n} ile git — ${juz}. Cüz'ün son ${n} sayfası (${pageRangeLabel})`,
         false,
       );
     }
@@ -169,17 +215,47 @@ export function computeScope(range: MemorizationRange | undefined): AyahScope {
 }
 
 /** Short label for the home-screen badge. */
-export function rangeBadgeLabel(range: MemorizationRange | undefined): string {
-  return computeScope(range).label;
+export function rangeBadgeLabel(
+  range: MemorizationRange | undefined,
+  revision: RevisionCycleState | undefined,
+): string {
+  return computeScope(range, revision).label;
 }
 
-/**
- * How many *distinct* questions could plausibly be generated from this scope.
- * Rough heuristic — the number of eligible source ayahs. Used to warn users
- * before quiz generation when the pool is too small.
- */
+/** How many *distinct* questions could plausibly be generated. */
 export function scopeSize(scope: AyahScope): number {
   return scope.ayahs.length;
+}
+
+// ---- Revision cycle helpers ----
+
+/** Advance the cycle cursor after the user marks a juz completed. */
+export function advanceRevisionCycle(
+  state: RevisionCycleState,
+  totalCycles: number,
+): RevisionCycleState {
+  const now = Date.now();
+  const totalCompleted = state.totalJuzCompleted + 1;
+  if (state.currentJuz >= TOTAL_JUZS) {
+    // Cycle finished — advance to next cycle, back to juz 1
+    return {
+      ...state,
+      currentCycle: Math.min(totalCycles, state.currentCycle + 1),
+      currentJuz: 1,
+      totalJuzCompleted: totalCompleted,
+      lastCompletedAt: now,
+    };
+  }
+  return {
+    ...state,
+    currentJuz: state.currentJuz + 1,
+    totalJuzCompleted: totalCompleted,
+    lastCompletedAt: now,
+  };
+}
+
+export function resetRevisionCycle(): RevisionCycleState {
+  return { ...DEFAULT_REVISION_CYCLE };
 }
 
 export { ALL_JUZS, ALL_PAGES };

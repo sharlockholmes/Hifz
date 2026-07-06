@@ -113,7 +113,7 @@ export default function Home() {
               {t("home.rangeBadgePrefix")}
             </Text>
             {"  "}
-            {rangeBadgeLabel(settings.memorizationRange)}
+            {rangeBadgeLabel(settings.memorizationRange, settings.revisionCycle)}
           </Text>
           <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
         </TouchableOpacity>
