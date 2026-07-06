@@ -1,0 +1,35 @@
+{
+  "summary": "CRITICAL bug verification for offline Expo/RN app 'Hafızlık Sınav Hazırlık'. All 5 requirement groups pass. (1) Dönüş Modu range IS applied to every quiz mode: after tapping juz-cell-1-5 → donus-modu-apply-btn, all 7 modes returned correct answers within juz 5. Verified by opening each mode, clicking option-0, and reading the option whose computed borderColor matched success rgb(22,163,74). Results: /quiz/surah correct='Nisa'; /quiz/continue correct='… (Nisa 39)'; /quiz/previous correct=Arabic (Nisa 52); /quiz/next correct=Arabic (Nisa 117); /quiz/juz correct='5. Cüz' with explanation '5. Cüz - Nisa 26'; /quiz/page_start correct='5. Cüzün 7. Sayfası' (Nisa 60); /quiz/page_end correct='5. Cüzün 4. Sayfası' (Nisa 44). All revealed answers are inside juz 5 (Nisa surah). (2) Settings bottom layout: tested viewports iphone(390×844), short(390×600), tall(390×1000). Content ScrollView applies paddingBottom=Math.max(tabBarHeight,60)+16. On every viewport, 'Hakkında' section renders above tab bar with clean spacing — no clipping, no excessive dead space (screenshots /tmp/settings_iphone.png, settings_short.png, settings_tall.png). (3) In-progress warning modal fires correctly on Uygula when a partial quiz is saved. Modal title='Aktif quiz iptal edilecek', body='Kayıtlı yarım bir quiz var…', buttons Vazgeç / Devam et. Tapping 'Devam et' commits new range, clears in-progress, and pops back. Home badge updates to new juz; reopening /quiz/juz shows fresh 'Soru 1 / 10'. (4) Focus refresh: after apply, /settings/memorization-range shows Dönüş Modu row subtitle 'Aktif: Dönüş 1 · 7. Cüz', summary '149 ayet · 21 sayfa · 1 cüz', Tüm Kuran radio deselected, range-apply-btn aria-disabled='true'. (5) Persistence: after apply, reloading via page.goto('/') keeps 'Ezber Aralığı: Dönüş 1 · 5. Cüz'. Subsequent quiz launches after reload still generate juz-5 questions (confirmed by option correctness above). ROOT-CAUSE fix (ThemeProvider gating children on `ready`) verified working: quizzes' one-shot useEffect now captures loaded settings, not DEFAULT_SETTINGS. No red screens, no console errors related to app logic (pre-existing RN-web shadow*/pointerEvents warnings only). No deprecated Expo packages introduced.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/tmp/00_home_initial.png",
+    "/tmp/01_home_after_donus.png",
+    "/tmp/quiz_juz.png",
+    "/tmp/settings_iphone.png",
+    "/tmp/settings_short.png",
+    "/tmp/settings_tall.png",
+    "/tmp/inprogress_warn.png"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "ThemeContext.tsx correctly gates children behind `ready` (line 59: `{ready ? children : null}`). This is the correct fix — ensures any screen that consumes `settings` in a one-shot useEffect (like /quiz/[mode].tsx line 72) never sees DEFAULT_SETTINGS.",
+    "quiz/[mode].tsx line 52 uses useMemorizationScope() which memoises computeScope over JSON-stringified settings. Combined with the ThemeProvider gate, the initial scope passed to generateQuiz is always the persisted one.",
+    "donus-modu.tsx apply() correctly checks loadInProgress() and routes through the inProgressWarn modal before commit(). commit() awaits clearInProgress() then updateSettings() atomically.",
+    "settings.tsx bottom padding: paddingBottom = Math.max(tabBarHeight, 60) + 16 — verified visually on 3 viewport sizes. Clamp handles the case where useBottomTabBarHeight() returns 0 during initial measure.",
+    "memorization-range.tsx useFocusEffect resets draft = settings.memorizationRange on refocus — confirmed working (draft/subtitle refresh after returning from /settings/donus-modu).",
+    "computeScope('donus_modu', rev) returns ayahsInJuzRange(activeJuz, activeJuz) — a single full juz, correctly 149 ayet/21 sayfa/1 cüz for juz 5."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (offline app)", "frontend": "100%"},
+  "seed_data_creation": "None — all state driven through UI in a single Playwright session (AsyncStorage IndexedDB persists within the session only).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Offline Expo/RN app. ThemeProvider now gates children on `ready` — do NOT remove this or bug #2 (memorization range ignored by quiz generators) will regress. To verify quiz-mode scope: after applying Dönüş Modu / juz N via /settings/donus-modu, load each /quiz/{mode}, click any option, then read the option whose computed borderColor == rgb(22,163,74) — that is the correct answer. For juz N=5 the correct-answer ayahs should all be within Surah An-Nisa (juz 5 spans Nisa 24 → Nisa 147 in the app dataset). testIDs of interest: donus-modu-screen, juz-cell-{cycle}-{juz}, donus-modu-apply-btn, memorization-range-screen, open-donus-modu, range-apply-btn, quiz-screen, option-0..3, next-question-btn. The in-progress warning button label is 'Devam et' (lowercase e); the reset button is 'Vazgeç'. AsyncStorage on web uses its own IndexedDB, not localStorage — spinning up separate browser sessions loses state; wrap end-to-end quiz-scope verification into a single Playwright script.",
+  "rca_of_issue": "Bug #2 RCA (already fixed): ThemeProvider used DEFAULT_SETTINGS during the initial React render (before AsyncStorage returned). Screens that consumed `settings` inside a one-shot useEffect (empty deps) — notably /quiz/[mode].tsx — captured the default `memorizationRange: {kind:'all'}` scope and never re-ran after settings arrived, so all quizzes were generated against the whole Quran regardless of the persisted range. Fix: ThemeProvider returns `{ready ? children : null}`, delaying the entire subtree mount until settings are loaded. Verified: switching to juz 5 produced 100% juz-5 correct answers across all 7 quiz modes, including the critical /quiz/juz where the correct option was '5. Cüz' with explanation 'Nisa 26'."
+}

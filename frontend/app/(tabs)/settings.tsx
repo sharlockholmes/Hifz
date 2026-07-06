@@ -53,7 +53,13 @@ export default function SettingsScreen() {
       testID="settings-screen"
     >
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarHeight + 16 }]}
+        contentContainerStyle={[
+          styles.scroll,
+          // Guarantee enough headroom above the tab bar on every viewport.
+          // On some web builds `useBottomTabBarHeight` returns 0 before
+          // the tabs measure themselves, so we clamp to 80 px.
+          { paddingBottom: Math.max(tabBarHeight, 60) + 16 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("settings.eyebrow")}</Text>

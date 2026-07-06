@@ -40,6 +40,7 @@ import {
   toggleCompletion,
   totalCompletions,
 } from "@/src/utils/memorization-range";
+import { clearInProgress, loadInProgress } from "@/src/utils/progress";
 
 export default function DonusModuScreen() {
   const { colors, settings, updateSettings } = useTheme();
@@ -49,6 +50,7 @@ export default function DonusModuScreen() {
   // Local draft — everything stays here until Uygula is pressed.
   const [draft, setDraft] = useState<RevisionCycleState>(settings.revisionCycle);
   const [resetOpen, setResetOpen] = useState(false);
+  const [inProgressWarn, setInProgressWarn] = useState(false);
 
   const inCycle = completionsInCycle(draft, draft.activeCycle);
   const total = totalCompletions(draft);
@@ -72,6 +74,19 @@ export default function DonusModuScreen() {
   };
 
   const apply = async () => {
+    // If the user has a paused quiz session, warn them — starting a new
+    // range will discard the resume payload.
+    const existing = await loadInProgress();
+    if (existing) {
+      setInProgressWarn(true);
+      return;
+    }
+    await commit();
+  };
+
+  // Commits the draft to persistent storage and pops the screen.
+  const commit = async () => {
+    await clearInProgress();
     await updateSettings({
       memorizationRange: { ...settings.memorizationRange, kind: "donus_modu" },
       revisionCycle: draft,
@@ -241,6 +256,50 @@ export default function DonusModuScreen() {
               />
               <View style={{ height: 8 }} />
               <Button title={t("common.reset")} fullWidth onPress={doReset} />
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* In-progress quiz warning */}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={inProgressWarn}
+        onRequestClose={() => setInProgressWarn(false)}
+      >
+        <View style={[styles.overlay, { backgroundColor: colors.overlay }]}>
+          <View
+            style={[
+              styles.dialog,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={[styles.dialogIcon, { backgroundColor: colors.secondary + "1F" }]}>
+              <Ionicons name="warning" size={26} color={colors.secondary} />
+            </View>
+            <Text style={[styles.dialogTitle, { color: colors.textPrimary }]}>
+              {t("settings.memorizationRange.inProgressWarningTitle")}
+            </Text>
+            <Text style={[styles.dialogText, { color: colors.textSecondary }]}>
+              {t("settings.memorizationRange.inProgressWarningText")}
+            </Text>
+            <View style={styles.dialogBtns}>
+              <Button
+                title={t("settings.memorizationRange.inProgressCancel")}
+                variant="secondary"
+                fullWidth
+                onPress={() => setInProgressWarn(false)}
+              />
+              <View style={{ height: 8 }} />
+              <Button
+                title={t("settings.memorizationRange.inProgressContinue")}
+                fullWidth
+                onPress={async () => {
+                  setInProgressWarn(false);
+                  await commit();
+                }}
+              />
             </View>
           </View>
         </View>

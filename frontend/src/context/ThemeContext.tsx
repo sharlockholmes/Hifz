@@ -49,7 +49,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     [mode, colors, settings, updateSettings, ready],
   );
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  // Hold children back until settings have been loaded from AsyncStorage.
+  // Without this, screens (especially quiz generators) can run their
+  // one-shot mount effects against the DEFAULT_SETTINGS placeholder and
+  // never re-run when the persisted settings finally arrive — which
+  // manifests as the memorization range being ignored.
+  return (
+    <ThemeContext.Provider value={value}>
+      {ready ? children : null}
+    </ThemeContext.Provider>
+  );
 }
 
 export function useTheme(): ThemeContextValue {
