@@ -27,7 +27,7 @@ export function SettingSection({ title, children, footer }: SettingSectionProps)
   const { colors } = useTheme();
   return (
     <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>{title.toUpperCase()}</Text>
+      <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>{title.toLocaleUpperCase("tr-TR")}</Text>
       <View
         style={[
           styles.sectionCard,

@@ -199,19 +199,9 @@ export const tr = {
       surahsClear: "Temizle",
 
       // Revision cycle (ile git only) — passive organiser, no auto-advance
-      cycleTitle: "Dönüşler",
-      cycleSubtitle:
-        "20 Dönüş × 30 Cüz. İstediğin cüzü seç, çalış ve tamamlandığında işaretle. Uygulama otomatik olarak ilerlemez.",
       totalCompletedGlobal: "Toplam: {{done}} / {{max}} tamamlandı",
       cycleActive: "Dönüş {{cycle}} / {{total}}",
       cycleProgress: "Bu dönüşte: {{done}} / 30",
-      cyclePrev: "Önceki dönüş",
-      cycleNext: "Sonraki dönüş",
-      juzGridTitle: "Cüzler",
-      juzGridHelp: "Bir cüze dokun, aktif olsun. Alt kısımdaki anahtarla tamamlandı olarak işaretle.",
-      activeJuzLabel: "Aktif Cüz",
-      activeJuzValue: "Dönüş {{cycle}} · {{juz}}. Cüz",
-      markCompletedSwitch: "Bu cüzü tamamlandı olarak işaretle",
       resetCycleBtn: "Tüm İlerlemeyi Sıfırla",
       resetCycleConfirmTitle: "İlerlemeyi sıfırla",
       resetCycleConfirmText:
@@ -220,8 +210,6 @@ export const tr = {
       // Live summary + generic
       activeSummary: "Aktif: {{label}}",
       scopeSize: "{{count}} ayet · {{pages}} sayfa · {{juzs}} cüz",
-      tooSmallWarning:
-        "Bu aralık çok dar. Bazı modlar için yeterli soru üretilemeyebilir.",
 
       strictModeTitle: "Şık Kaynağı",
       strictModeOnDesc:
