@@ -80,22 +80,6 @@ export interface MemorizationRange {
   surahs?: number[];
 }
 
-/**
- * Revision cycle progress for the "İle Git" methods. Independent of which
- * ile_git level (1/2/3/5/10) is currently active — the student may switch
- * between levels while keeping their overall cycle & juz progress. Every
- * `MemorizationRange.kind === "ile_git_*"` uses the same cursor.
- *
- * There are 20 revision cycles in the traditional Turkish hifz workflow;
- * once cycle 20 is exhausted the app stays at cycle 20 (user resets manually).
- */
-export interface RevisionCycleState {
-  currentCycle: number; // 1..20
-  currentJuz: number; // 1..30 — the next juz to revise
-  totalJuzCompleted: number; // running total across all cycles (for stats)
-  lastCompletedAt?: number; // ms epoch of the most recent "Juz X completed" tap
-}
-
 export const DEFAULT_MEMORIZATION_RANGE: MemorizationRange = {
   kind: "all",
   singleJuz: 30,
@@ -104,10 +88,35 @@ export const DEFAULT_MEMORIZATION_RANGE: MemorizationRange = {
   surahs: [],
 };
 
+/**
+ * Revision cycle progress for the "İle Git" methods.
+ *
+ * The Turkish hifz workflow has 20 revision cycles, and each cycle
+ * contains all 30 juz — a full 20 × 30 = 600 cell grid. The app is a
+ * **passive organiser** here:
+ *
+ *   • It never assumes a juz has been completed.
+ *   • It never auto-advances the user to the next juz or cycle.
+ *   • The user picks any (cycle, juz) freely, in any order, at any time.
+ *   • Completion is a manual toggle the user flips on/off per cell.
+ *
+ * Storage layout: an active bookmark pair `(activeCycle, activeJuz)` that
+ * the scope generator reads for ile_git kinds, and a completion map keyed
+ * by `${cycle}-${juz}` for O(1) look-ups.
+ */
+export interface RevisionCycleState {
+  /** Cycle currently in focus in the UI (1..20). */
+  activeCycle: number;
+  /** Juz currently in focus (1..30). */
+  activeJuz: number;
+  /** Sparse "completed" map: key is `${cycle}-${juz}`, value is ms epoch. */
+  completions: Record<string, number>;
+}
+
 export const DEFAULT_REVISION_CYCLE: RevisionCycleState = {
-  currentCycle: 1,
-  currentJuz: 1,
-  totalJuzCompleted: 0,
+  activeCycle: 1,
+  activeJuz: 1,
+  completions: {},
 };
 
 export interface AppSettings {

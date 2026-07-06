@@ -194,7 +194,7 @@ export function computeScope(
     case "ile_git_5":
     case "ile_git_10": {
       const n = ileGitPageCount(range.kind)!;
-      const juz = clampJuz(rev.currentJuz);
+      const juz = clampJuz(rev.activeJuz);
       const pages = lastPagesOfJuz(juz, n);
       const ayahs = ayahsInPages(pages);
       if (ayahs.length === 0) return allQuranScope();
@@ -228,34 +228,67 @@ export function scopeSize(scope: AyahScope): number {
 }
 
 // ---- Revision cycle helpers ----
+// The app is purely an organiser here — nothing auto-completes. All of
+// these functions produce a new RevisionCycleState object; the caller is
+// responsible for persisting it via `updateSettings`.
 
-/** Advance the cycle cursor after the user marks a juz completed. */
-export function advanceRevisionCycle(
+/** Composite key for the completion map. */
+export function completionKey(cycle: number, juz: number): string {
+  return `${cycle}-${juz}`;
+}
+
+/** Toggle a single (cycle, juz) cell on or off. */
+export function toggleCompletion(
   state: RevisionCycleState,
-  totalCycles: number,
+  cycle: number,
+  juz: number,
 ): RevisionCycleState {
-  const now = Date.now();
-  const totalCompleted = state.totalJuzCompleted + 1;
-  if (state.currentJuz >= TOTAL_JUZS) {
-    // Cycle finished — advance to next cycle, back to juz 1
-    return {
-      ...state,
-      currentCycle: Math.min(totalCycles, state.currentCycle + 1),
-      currentJuz: 1,
-      totalJuzCompleted: totalCompleted,
-      lastCompletedAt: now,
-    };
-  }
+  const key = completionKey(cycle, juz);
+  const completions = { ...state.completions };
+  if (completions[key]) delete completions[key];
+  else completions[key] = Date.now();
+  return { ...state, completions };
+}
+
+/** Set which (cycle, juz) is currently the focus of study. */
+export function setActive(
+  state: RevisionCycleState,
+  cycle: number,
+  juz: number,
+): RevisionCycleState {
   return {
     ...state,
-    currentJuz: state.currentJuz + 1,
-    totalJuzCompleted: totalCompleted,
-    lastCompletedAt: now,
+    activeCycle: Math.max(1, Math.min(TOTAL_REVISION_CYCLES_HELPER, Math.floor(cycle))),
+    activeJuz: clampJuz(juz),
   };
 }
 
-export function resetRevisionCycle(): RevisionCycleState {
-  return { ...DEFAULT_REVISION_CYCLE };
+/** Number of completed juz in a specific cycle. */
+export function completionsInCycle(state: RevisionCycleState, cycle: number): number {
+  let count = 0;
+  const prefix = `${cycle}-`;
+  for (const k of Object.keys(state.completions)) {
+    if (k.startsWith(prefix)) count += 1;
+  }
+  return count;
 }
+
+/** Grand total completed cells across all cycles (max 600). */
+export function totalCompletions(state: RevisionCycleState): number {
+  return Object.keys(state.completions).length;
+}
+
+/** Whether a specific (cycle, juz) is currently marked complete. */
+export function isCompleted(state: RevisionCycleState, cycle: number, juz: number): boolean {
+  return state.completions[completionKey(cycle, juz)] !== undefined;
+}
+
+/** Wipe the whole revision progress (kept as an explicit user action). */
+export function resetRevisionCycle(): RevisionCycleState {
+  return { activeCycle: 1, activeJuz: 1, completions: {} };
+}
+
+// Local constant so this file doesn't create an import cycle with types.ts
+const TOTAL_REVISION_CYCLES_HELPER = 20;
 
 export { ALL_JUZS, ALL_PAGES };

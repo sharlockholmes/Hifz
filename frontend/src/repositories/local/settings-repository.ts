@@ -5,6 +5,7 @@ import {
   DEFAULT_SETTINGS,
   MemorizationRange,
   MemorizationRangeKind,
+  RevisionCycleState,
 } from "@/src/types";
 import { storage } from "@/src/utils/storage";
 
@@ -27,17 +28,11 @@ const VALID_KINDS: MemorizationRangeKind[] = [
 /**
  * Coerce a persisted range payload (which may come from an older schema)
  * into the current MemorizationRange shape.
- *
- * Historical kinds we've seen in the wild:
- *   • "current_juz" | "last_5_pages" | "last_10_pages" | "custom_pages"
- *     | "custom_juz"  — earlier iterations of the memorization range that
- *     no longer exist. Migrated to "all" so quizzes keep working; users
- *     can re-pick their preferred range from the UI.
  */
 function migrateRange(raw: unknown): MemorizationRange {
   if (!raw || typeof raw !== "object") return DEFAULT_MEMORIZATION_RANGE;
   const r = raw as Partial<MemorizationRange> & { kind?: string };
-  const kind = (r.kind && VALID_KINDS.includes(r.kind as MemorizationRangeKind))
+  const kind = r.kind && VALID_KINDS.includes(r.kind as MemorizationRangeKind)
     ? (r.kind as MemorizationRangeKind)
     : "all";
   return {
@@ -45,6 +40,28 @@ function migrateRange(raw: unknown): MemorizationRange {
     ...r,
     kind,
     surahs: Array.isArray(r.surahs) ? r.surahs.filter((n) => typeof n === "number") : [],
+  };
+}
+
+/**
+ * The revision cycle schema was refactored: earlier drafts stored
+ * `currentJuz` / `currentCycle` / `totalJuzCompleted`. The current schema
+ * uses `activeJuz` / `activeCycle` and a sparse completion map. We coerce
+ * old payloads forward so users don't lose their bookmark.
+ */
+function migrateRevisionCycle(raw: unknown): RevisionCycleState {
+  if (!raw || typeof raw !== "object") return { ...DEFAULT_REVISION_CYCLE };
+  const r = raw as Partial<RevisionCycleState> & {
+    currentCycle?: number;
+    currentJuz?: number;
+  };
+  return {
+    activeCycle: r.activeCycle ?? r.currentCycle ?? DEFAULT_REVISION_CYCLE.activeCycle,
+    activeJuz: r.activeJuz ?? r.currentJuz ?? DEFAULT_REVISION_CYCLE.activeJuz,
+    completions:
+      r.completions && typeof r.completions === "object" && !Array.isArray(r.completions)
+        ? (r.completions as Record<string, number>)
+        : {},
   };
 }
 
@@ -58,10 +75,7 @@ export class LocalSettingsRepository implements SettingsRepository {
         ...DEFAULT_SETTINGS,
         ...parsed,
         memorizationRange: migrateRange(parsed.memorizationRange),
-        revisionCycle: {
-          ...DEFAULT_REVISION_CYCLE,
-          ...(parsed.revisionCycle || {}),
-        },
+        revisionCycle: migrateRevisionCycle(parsed.revisionCycle),
       };
     } catch {
       return DEFAULT_SETTINGS;

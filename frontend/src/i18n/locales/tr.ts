@@ -150,7 +150,7 @@ export const tr = {
       juzHeader: "Cüz Bazlı",
       ileGitHeader: "İle Git Metodu",
       ileGitFooter:
-        "Her cüzün son N sayfası üzerinde çalışırsın. \"Bu Cüzü Tamamladım\" dokunuşuyla bir sonraki cüze geçilir.",
+        "Her cüzün son N sayfası üzerinde çalışırsın. Aşağıdaki 20 döngü × 30 cüz gridi ilerlemeni organize eder — kararı sen verirsin.",
 
       // Kinds
       kindAll: "Tüm Kuran",
@@ -187,21 +187,24 @@ export const tr = {
       surahsSelectAll: "Tümünü Seç",
       surahsClear: "Temizle",
 
-      // Revision cycle (ile git only)
-      cycleTitle: "Revizyon Döngüsü",
-      cycleActive: "Aktif Döngü: {{cycle}} / {{total}}",
-      currentJuzTitle: "Şu An Çalışılan Cüz",
-      currentJuzValue: "{{juz}}. Cüz",
-      completeJuzBtn: "Bu Cüzü Tamamladım",
-      completeJuzConfirmTitle: "Cüzü tamamla",
-      completeJuzConfirmText: "{{juz}}. Cüz revizyonunu tamamlıyorsun. Bir sonraki cüze geçilecek.",
-      completeJuzDoneTitle: "Tamamlandı!",
-      completeJuzDoneText: "{{prev}}. Cüz tamamlandı. Şimdi {{next}}. Cüz üzerinde çalışacaksın.",
-      cycleFinishedTitle: "Döngü Tamamlandı!",
-      cycleFinishedText: "{{cycle}}. Revizyon döngüsü bitti. Yeni döngü başlıyor: {{next}}.",
-      resetCycleBtn: "Döngüyü Sıfırla",
-      resetCycleConfirm: "Aktif döngü sıfırlanacak. Emin misin?",
-      totalCompleted: "Toplam Tamamlanan Cüz: {{count}}",
+      // Revision cycle (ile git only) — passive organiser, no auto-advance
+      cycleTitle: "Revizyon Döngüleri",
+      cycleSubtitle:
+        "20 döngü × 30 cüz. İstediğin cüzü seç, çalış ve tamamlandığında işaretle. Uygulama otomatik olarak ilerlemez.",
+      totalCompletedGlobal: "Toplam: {{done}} / {{max}} tamamlandı",
+      cycleActive: "Döngü {{cycle}} / {{total}}",
+      cycleProgress: "Bu döngüde: {{done}} / 30",
+      cyclePrev: "Önceki döngü",
+      cycleNext: "Sonraki döngü",
+      juzGridTitle: "Cüzler",
+      juzGridHelp: "Bir cüze dokun, aktif olsun. Uzun bas veya alttaki anahtarı kullan.",
+      activeJuzLabel: "Aktif Cüz",
+      activeJuzValue: "Döngü {{cycle}} · {{juz}}. Cüz",
+      markCompletedSwitch: "Bu cüzü tamamlandı olarak işaretle",
+      resetCycleBtn: "Tüm İlerlemeyi Sıfırla",
+      resetCycleConfirmTitle: "İlerlemeyi sıfırla",
+      resetCycleConfirmText:
+        "Tüm 20 döngüdeki tamamlanma işaretleri silinecek. Bu işlem geri alınamaz.",
 
       // Live summary + generic
       activeSummary: "Aktif: {{label}}",
