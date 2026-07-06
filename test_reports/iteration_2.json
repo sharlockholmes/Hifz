@@ -1,0 +1,37 @@
+{
+  "summary": "Frontend-only regression + verification of the reworked Dönüş Modu workflow. All 5 requirement groups pass. (1) Tapping the 'Dönüş Modu' row on /settings/memorization-range navigates DIRECTLY to /settings/donus-modu (verified URL) — no intermediate level-picker. body.innerText search for {'1 ile git','2 ile git','3 ile git','5 ile git','10 ile git','İle Git','Dönüş Yöntemi'} returns []. Screen shows header 'Dönüş Modu', subtitle 'Aktif dönüşünü ve çalıştığın cüzü seç, sonra Uygula'ya bas.', total card 'Toplam: 0 / 600 tamamlandı', cycle stepper 'Dönüş 1 / 20', 30-juz grid, tap hint, reset link, and 'Uygula' button. (2) Draft/apply behavior verified: initial total was 0/600, tapping juz-cell-1-7 changed it to 1/600 (green check visible in screenshot 3), pressing browser back without Uygula and re-opening the screen restored total to 0/600 (draft discarded). Uygula is ENABLED even without grid interaction because current kind='all' (activation itself is a change). After tapping cell + Uygula, popped back to Ezber Aralığı and Dönüş Modu row subtitle now shows 'Aktif: Dönüş 1 · 7. Cüz' and bottom summary card also shows 'Aktif: Dönüş 1 · 7. Cüz' with '149 ayet · 21 sayfa · 1 cüz' (screenshot 2). range-apply-btn is disabled after apply (no pending changes). (3) useFocusEffect refresh works — draft on Ezber Aralığı is re-synced after returning from Dönüş Modu (Tüm Kuran de-selected, Dönüş Modu row shows Aktif label). (4) Settings tab uses tabBarHeight + 16 via useBottomTabBarHeight() — code confirmed at /app/frontend/app/(tabs)/settings.tsx L26,L56. (5) Regression: Tek Cüz radio selects correctly, range-apply-btn becomes enabled, pressing Uygula pops back, re-opening the range screen shows Dönüş Modu row subtitle reverted to 'Henüz seçilmedi'. Şık Kaynağı switch toggles cleanly. No 'Ses Efektleri' section. No 'Bu çok dar' / tooSmallWarning text anywhere. Legacy ile_git_* → donus_modu migration confirmed in settings-repository.ts (LEGACY_ILE_GIT set + VALID_KINDS coercion). Code review clean; only pre-existing console warnings ('shadow*' props deprecated, pointerEvents prop deprecated) which are RN web bridge warnings, not app bugs.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/tmp/01_settings_bottom.png",
+    "/tmp/02_donus_modu.png",
+    "/tmp/03_donus_after_tap.png",
+    "/tmp/04_after_apply.png"
+  ],
+  "action_items": [
+    "Optional (non-blocking): several i18n keys under settings.memorizationRange are now dead (kindIleGit* strings were removed from tr.ts per spec, good). If any references remain elsewhere they can be pruned but grep against app/ and src/ found none.",
+    "Optional (non-blocking): RN-web console warnings — 'shadow* style props are deprecated. Use boxShadow' and 'props.pointerEvents is deprecated' come from third-party components (likely React Navigation/Ionicons). Not user-visible on native. Ignore or upgrade libs later."
+  ],
+  "critical_code_review_comments": [
+    "donus-modu.tsx is a single focused screen; no leftover OPTIONS/ile_git level array — verified with grep on /app/frontend/app/settings/donus-modu.tsx.",
+    "Draft isolation is correct: useState(settings.revisionCycle) captures a copy; Uygula calls updateSettings once with {memorizationRange.kind='donus_modu', revisionCycle: draft}.",
+    "changed = !alreadyActive || JSON.stringify(draft) !== JSON.stringify(settings.revisionCycle) — correctly activates button when switching from 'all' → donus_modu even without grid taps.",
+    "memorization-range.tsx uses useFocusEffect + setDraft(settings.memorizationRange) on refocus — solves stale-draft bug from previous iteration.",
+    "settings.tsx uses tabBarHeight + 16 via useBottomTabBarHeight() (from @react-navigation/bottom-tabs). Correct import and correct value.",
+    "settings-repository.ts migrateRange() maps all five ile_git_* legacy kinds → 'donus_modu' via LEGACY_ILE_GIT Set — backward-compat migration works.",
+    "computeScope for 'donus_modu' returns full active juz (149 ayet · 21 sayfa · 1 cüz confirmed in UI) — matches spec.",
+    "All interactive elements have testID: open-donus-modu, donus-modu-screen, donus-modu-apply-btn, revision-total, cycle-prev/next, juz-cell-{cycle}-{juz}, reset-cycle-btn, range-apply-btn, range-kind-*."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (offline app, no backend tested)", "frontend": "100%"},
+  "seed_data_creation": "None (offline app; storage was reset via new session).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Offline Expo/React Native (web preview) app 'Hafızlık Sınav Hazırlık'. Ezber Aralığı hub at /settings/memorization-range with 4 kind options + a Dönüş Modu row that pushes DIRECTLY to /settings/donus-modu (a single screen — no intermediate level picker). Dönüş Modu screen: draft-only interactions; grid tap toggles completion + sets active juz; Uygula persists both memorizationRange.kind='donus_modu' and revisionCycle. useFocusEffect on memorization-range.tsx re-syncs draft after focus. Settings tab bottom padding uses useBottomTabBarHeight() + 16. Legacy ile_git_* kinds migrate to donus_modu. testIDs: donus-modu-screen, open-donus-modu, donus-modu-apply-btn, revision-total, cycle-prev/next, juz-cell-{cycle}-{juz}, range-kind-{all|single_juz|multiple_juz|individual_surahs}, range-apply-btn, strict-distractors-switch, settings-screen, memorization-range-screen.",
+  "rca_of_issue": "Not applicable — this iteration was a verification pass, not a bug-fix pass. Previous iteration's issues (intermediate level-picker, non-persisted mode change, uneven Settings bottom padding) were all fixed per the review request and confirmed working end-to-end."
+}

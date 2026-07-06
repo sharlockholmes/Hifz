@@ -13,8 +13,8 @@
  */
 
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -29,8 +29,7 @@ import { t } from "@/src/i18n";
 import { MemorizationRange, MemorizationRangeKind } from "@/src/types";
 import {
   computeScope,
-  ileGitPageCount,
-  isIleGit,
+  isDonusModu,
 } from "@/src/utils/memorization-range";
 import { clearInProgress, loadInProgress } from "@/src/utils/progress";
 
@@ -50,19 +49,11 @@ const JUZ_KINDS: KindOption[] = [
   { kind: "individual_surahs", titleKey: "settings.memorizationRange.kindIndividualSurahs", descKey: "settings.memorizationRange.kindIndividualSurahsDesc", icon: "list" },
 ];
 
-// Human-readable label for the currently-selected İle Git level. Used as
-// the subtitle of the collapsed "Dönüş Modu" row.
-function ileGitLabel(kind: MemorizationRangeKind): string | null {
-  const n = ileGitPageCount(kind);
-  if (n === null) return null;
-  switch (n) {
-    case 1: return t("settings.memorizationRange.kindIleGit1");
-    case 2: return t("settings.memorizationRange.kindIleGit2");
-    case 3: return t("settings.memorizationRange.kindIleGit3");
-    case 5: return t("settings.memorizationRange.kindIleGit5");
-    case 10: return t("settings.memorizationRange.kindIleGit10");
-    default: return null;
-  }
+// Human-readable label for the currently-selected Dönüş Modu state. Used
+// as the subtitle of the collapsed "Dönüş Modu" row.
+function donusModuLabel(kind: MemorizationRangeKind, cycle: number, juz: number): string | null {
+  if (!isDonusModu(kind)) return null;
+  return t("settings.memorizationRange.donusModuActiveDetail", { cycle, juz });
 }
 
 export default function MemorizationRangeScreen() {
@@ -74,12 +65,21 @@ export default function MemorizationRangeScreen() {
   const [inProgressWarn, setInProgressWarn] = useState(false);
   const [surahPickerOpen, setSurahPickerOpen] = useState(false);
 
+  // When the user returns to this screen from `/settings/donus-modu` (or
+  // any other route), refresh the draft so it reflects the *actual*
+  // persisted settings. Without this the Dönüş Modu badge lags behind.
+  useFocusEffect(
+    useCallback(() => {
+      setDraft(settings.memorizationRange);
+    }, [settings.memorizationRange]),
+  );
+
   const scope = useMemo(
     () => computeScope(draft, settings.revisionCycle),
     [draft, settings.revisionCycle],
   );
   const hasChanged = JSON.stringify(draft) !== JSON.stringify(settings.memorizationRange);
-  const currentIleGit = isIleGit(draft.kind);
+  const currentDonusModu = isDonusModu(draft.kind);
 
   const setKind = (kind: MemorizationRangeKind) => setDraft((d) => ({ ...d, kind }));
   const patch = (p: Partial<MemorizationRange>) => setDraft((d) => ({ ...d, ...p }));
@@ -165,13 +165,15 @@ export default function MemorizationRangeScreen() {
           <SettingRow
             testID="open-donus-modu"
             icon="flash"
-            iconColor={currentIleGit ? colors.primary : colors.secondary}
+            iconColor={currentDonusModu ? colors.primary : colors.secondary}
             title={t("settings.memorizationRange.donusModuRowTitle")}
             subtitle={
-              currentIleGit
-                ? t("settings.memorizationRange.donusModuActive", {
-                    label: ileGitLabel(draft.kind) ?? "",
-                  })
+              currentDonusModu
+                ? donusModuLabel(
+                    draft.kind,
+                    settings.revisionCycle.activeCycle,
+                    settings.revisionCycle.activeJuz,
+                  ) ?? t("settings.memorizationRange.donusModuNotSelected")
                 : t("settings.memorizationRange.donusModuNotSelected")
             }
             showChevron
@@ -252,7 +254,7 @@ export default function MemorizationRangeScreen() {
           testID="range-summary"
         >
           <Ionicons
-            name={scope.isAll ? "book" : currentIleGit ? "flash" : "compass"}
+            name={scope.isAll ? "book" : currentDonusModu ? "flash" : "compass"}
             size={20}
             color={colors.secondary}
           />

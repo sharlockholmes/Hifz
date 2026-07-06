@@ -1,4 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -22,6 +23,7 @@ type ThemeOption = AppSettings["themeMode"];
 export default function SettingsScreen() {
   const { colors, settings, updateSettings } = useTheme();
   const router = useRouter();
+  const tabBarHeight = useBottomTabBarHeight();
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetDone, setResetDone] = useState(false);
 
@@ -51,7 +53,7 @@ export default function SettingsScreen() {
       testID="settings-screen"
     >
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: 24 }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarHeight + 16 }]}
         showsVerticalScrollIndicator={false}
       >
         <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("settings.eyebrow")}</Text>

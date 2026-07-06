@@ -18,12 +18,17 @@ const VALID_KINDS: MemorizationRangeKind[] = [
   "single_juz",
   "multiple_juz",
   "individual_surahs",
+  "donus_modu",
+];
+
+// Legacy kinds that no longer exist and should migrate to donus_modu.
+const LEGACY_ILE_GIT = new Set([
   "ile_git_1",
   "ile_git_2",
   "ile_git_3",
   "ile_git_5",
   "ile_git_10",
-];
+]);
 
 /**
  * Coerce a persisted range payload (which may come from an older schema)
@@ -32,9 +37,14 @@ const VALID_KINDS: MemorizationRangeKind[] = [
 function migrateRange(raw: unknown): MemorizationRange {
   if (!raw || typeof raw !== "object") return DEFAULT_MEMORIZATION_RANGE;
   const r = raw as Partial<MemorizationRange> & { kind?: string };
-  const kind = r.kind && VALID_KINDS.includes(r.kind as MemorizationRangeKind)
-    ? (r.kind as MemorizationRangeKind)
-    : "all";
+  let kind: MemorizationRangeKind = "all";
+  if (r.kind && VALID_KINDS.includes(r.kind as MemorizationRangeKind)) {
+    kind = r.kind as MemorizationRangeKind;
+  } else if (r.kind && LEGACY_ILE_GIT.has(r.kind)) {
+    // Users on old builds had one of the ile_git_N kinds — collapse them
+    // all into the new single "donus_modu" kind.
+    kind = "donus_modu";
+  }
   return {
     ...DEFAULT_MEMORIZATION_RANGE,
     ...r,
