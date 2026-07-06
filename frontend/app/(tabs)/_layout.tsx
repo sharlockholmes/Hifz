@@ -4,6 +4,7 @@ import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTheme } from "@/src/context/ThemeContext";
+import { t } from "@/src/i18n";
 
 export default function TabsLayout() {
   const { colors, mode } = useTheme();
@@ -39,7 +40,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Ana Sayfa",
+          title: t("tabs.home"),
           tabBarIcon: ({ color, size }) => <Ionicons name="home" size={size} color={color} />,
           tabBarButtonTestID: "tab-home",
         }}
@@ -47,7 +48,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="stats"
         options={{
-          title: "İstatistik",
+          title: t("tabs.stats"),
           tabBarIcon: ({ color, size }) => <Ionicons name="stats-chart" size={size} color={color} />,
           tabBarButtonTestID: "tab-stats",
         }}
@@ -55,7 +56,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="mistakes"
         options={{
-          title: "Hata Defteri",
+          title: t("tabs.mistakes"),
           tabBarIcon: ({ color, size }) => <Ionicons name="bookmark" size={size} color={color} />,
           tabBarButtonTestID: "tab-mistakes",
         }}
@@ -63,7 +64,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="settings"
         options={{
-          title: "Ayarlar",
+          title: t("tabs.settings"),
           tabBarIcon: ({ color, size }) => <Ionicons name="settings" size={size} color={color} />,
           tabBarButtonTestID: "tab-settings",
         }}

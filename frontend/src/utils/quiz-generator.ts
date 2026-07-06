@@ -16,6 +16,16 @@ import {
 import { Difficulty, Question, QuizMode } from "@/src/types";
 import { AyahScope, allQuranScope } from "@/src/utils/memorization-range";
 
+/**
+ * Options that affect how every generator behaves.
+ *   • strict: distractor pool is limited to `scope.ayahs` only. If the
+ *     scope has fewer than 4 items we still return the correct answer
+ *     plus whatever distractors are available (never crash).
+ */
+export interface GenerateOptions {
+  strict?: boolean;
+}
+
 function rand<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
@@ -94,14 +104,18 @@ function splitArabicPrompt(ayah: Ayah): { shown: string; hidden: string } {
 
 // ---- Question key for deduplication / recent tracking ----
 export function questionKey(q: Question): string {
-  return `${q.mode}:${q.ayahId}${q.ayahIdSecondary ? `+${q.ayahIdSecondary}` : ""}:${q.options[q.correctIndex]}`;
+  return `${q.mode}:${q.ayahId}:${q.options[q.correctIndex]}`;
 }
 
 // ---- Scope helpers ----
-// When the user restricts the memorization range, we still want distractor
-// options to feel Quran-shaped, so distractors are drawn from the scope
-// first and only fall back to the whole Quran if the scope is too tight.
-function poolWithFallback<T>(primary: T[], fallback: T[], min: number): T[] {
+// When the user restricts the memorization range we still want distractor
+// options to feel Quran-shaped. In *hybrid* mode (default) we draw from
+// the scope first and only widen to the whole Quran when the scope is
+// too tight to fill four options. In *strict* mode we never widen, so
+// the user only sees ayahs from within their scope even for wrong
+// answers — closer to the "revise these 5 pages" mental model.
+function poolWithFallback<T>(primary: T[], fallback: T[], min: number, strict: boolean): T[] {
+  if (strict) return primary;
   if (primary.length >= min) return primary;
   const seen = new Set(primary);
   const merged: T[] = [...primary];
@@ -115,7 +129,7 @@ function poolWithFallback<T>(primary: T[], fallback: T[], min: number): T[] {
 }
 
 // ---- Individual mode generators (scope-aware) ----
-function genContinue(scope: AyahScope, difficulty: Difficulty): Question | null {
+function genContinue(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
   const cand = scope.ayahs.filter((a) => a.arabic.split(" ").length >= 2);
   if (cand.length === 0) return null;
   const ayah = rand(cand);
@@ -131,7 +145,7 @@ function genContinue(scope: AyahScope, difficulty: Difficulty): Question | null 
     const parts = x.arabic.split(" ");
     return parts.slice(Math.max(1, Math.floor(parts.length / 2))).join(" ");
   });
-  const pool = poolWithFallback(scopeTails, globalTails, 4);
+  const pool = poolWithFallback(scopeTails, globalTails, 4, strict);
   const distractors = pickDistractors(pool, hidden, 3);
   const { options, correctIndex } = buildOptions(hidden, distractors, (v) => v);
   return {
@@ -148,7 +162,7 @@ function genContinue(scope: AyahScope, difficulty: Difficulty): Question | null 
   };
 }
 
-function genPrevious(scope: AyahScope, difficulty: Difficulty): Question | null {
+function genPrevious(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
   const candidates = scope.ayahs.filter((a) => {
     const prev = findAyah(`${a.surahNumber}:${a.ayahNumber - 1}`);
     return prev && !isBasmala(prev.arabic);
@@ -158,7 +172,7 @@ function genPrevious(scope: AyahScope, difficulty: Difficulty): Question | null 
   const previous = findAyah(`${ayah.surahNumber}:${ayah.ayahNumber - 1}`)!;
   const scopePool = scope.ayahs.filter((x) => x.id !== previous.id);
   const globalPool = NON_BASMALA_AYAHS.filter((x) => x.id !== previous.id);
-  const pool = poolWithFallback(scopePool, globalPool, 4);
+  const pool = poolWithFallback(scopePool, globalPool, 4, strict);
   const distractors = pickDistractors(pool, previous, 3, (a, b) => a.id === b.id);
   const { options, correctIndex } = buildOptions(previous, distractors, (v) => v.arabic);
   return {
@@ -175,7 +189,7 @@ function genPrevious(scope: AyahScope, difficulty: Difficulty): Question | null 
   };
 }
 
-function genNext(scope: AyahScope, difficulty: Difficulty): Question | null {
+function genNext(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
   const candidates = scope.ayahs.filter((a) => {
     const nx = findAyah(`${a.surahNumber}:${a.ayahNumber + 1}`);
     return nx && !isBasmala(nx.arabic);
@@ -185,7 +199,7 @@ function genNext(scope: AyahScope, difficulty: Difficulty): Question | null {
   const next = findAyah(`${ayah.surahNumber}:${ayah.ayahNumber + 1}`)!;
   const scopePool = scope.ayahs.filter((x) => x.id !== next.id);
   const globalPool = NON_BASMALA_AYAHS.filter((x) => x.id !== next.id);
-  const pool = poolWithFallback(scopePool, globalPool, 4);
+  const pool = poolWithFallback(scopePool, globalPool, 4, strict);
   const distractors = pickDistractors(pool, next, 3, (a, b) => a.id === b.id);
   const { options, correctIndex } = buildOptions(next, distractors, (v) => v.arabic);
   return {
@@ -202,7 +216,7 @@ function genNext(scope: AyahScope, difficulty: Difficulty): Question | null {
   };
 }
 
-function genSurah(scope: AyahScope, difficulty: Difficulty): Question | null {
+function genSurah(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
   if (scope.ayahs.length === 0) return null;
   const ayah = rand(scope.ayahs);
   const correct = SURAHS.find((s) => s.number === ayah.surahNumber)!;
@@ -212,7 +226,7 @@ function genSurah(scope: AyahScope, difficulty: Difficulty): Question | null {
   const scopeSurahs = scope.surahs
     .map((n) => SURAHS.find((s) => s.number === n)!)
     .filter(Boolean);
-  const pool = poolWithFallback(scopeSurahs, SURAHS, 4);
+  const pool = poolWithFallback(scopeSurahs, SURAHS, 4, strict);
   const distractors = pickDistractors(pool, correct, 3, (a, b) => a.number === b.number);
   const { options, correctIndex } = buildOptions(correct, distractors, (v) => v.name);
   return {
@@ -229,13 +243,13 @@ function genSurah(scope: AyahScope, difficulty: Difficulty): Question | null {
   };
 }
 
-function genJuz(scope: AyahScope, difficulty: Difficulty): Question | null {
+function genJuz(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
   if (scope.ayahs.length === 0) return null;
   const ayah = rand(scope.ayahs);
   const correct = ayah.juz;
   // Distractor pool: prefer scope juzs when there are enough of them,
   // otherwise use all 30 so the four options are always distinct.
-  const pool = poolWithFallback(scope.juzs, Array.from({ length: 30 }, (_, i) => i + 1), 4);
+  const pool = poolWithFallback(scope.juzs, Array.from({ length: 30 }, (_, i) => i + 1), 4, strict);
   const distractors = pickDistractors(pool, correct, 3);
   const { options, correctIndex } = buildOptions(correct, distractors, (v) => `${v}. Cüz`);
   return {
@@ -253,7 +267,7 @@ function genJuz(scope: AyahScope, difficulty: Difficulty): Question | null {
 }
 
 // ---------- page_start ----------
-function genPageStart(scope: AyahScope, difficulty: Difficulty): Question | null {
+function genPageStart(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
   if (AYAHS_BY_PAGE.size < 4) return null;
 
   // When scope is All-Quran, keep original juz-random behaviour so the
@@ -399,7 +413,7 @@ function genPageStartJuzPages(juz: number, difficulty: Difficulty): Question | n
 }
 
 // ---------- page_end ----------
-function genPageEnd(scope: AyahScope, difficulty: Difficulty): Question | null {
+function genPageEnd(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
   if (AYAHS_BY_PAGE.size < 4) return null;
 
   if (scope.isAll) {
@@ -539,105 +553,45 @@ function genPageEndJuzPages(juz: number, difficulty: Difficulty): Question | nul
   return genPageEndFromPages(scope, difficulty);
 }
 
-// ---------- similar ----------
-function genSimilar(scope: AyahScope, difficulty: Difficulty): Question | null {
-  const surahsWithAyahs = scope.surahs;
-  // Similar-ayahs mode is inherently about *two different surahs*, so if the
-  // scope only covers one surah we widen to full Quran for the pair. This
-  // keeps the mode useful for very tight ranges.
-  const workingSurahs = surahsWithAyahs.length >= 2
-    ? surahsWithAyahs
-    : Array.from(new Set(NON_BASMALA_AYAHS.map((a) => a.surahNumber)));
-  if (workingSurahs.length < 4) {
-    if (workingSurahs.length < 2) return null;
-    // fewer than 4 surahs still lets us try — buildOptions will just
-    // return a shorter option list.
-  }
-  const [sA, sB] = shuffle(workingSurahs).slice(0, 2);
-
-  const poolA = scope.ayahs.filter((a) => a.surahNumber === sA);
-  const poolB = scope.ayahs.filter((a) => a.surahNumber === sB);
-  const ayahA = poolA.length > 0 ? rand(poolA) : rand(NON_BASMALA_AYAHS.filter((a) => a.surahNumber === sA));
-  const ayahB = poolB.length > 0 ? rand(poolB) : rand(NON_BASMALA_AYAHS.filter((a) => a.surahNumber === sB));
-
-  const correctPair: [string, string] = [ayahA.surahName, ayahB.surahName];
-  const pairKey = correctPair.join("|");
-
-  const wrongPairs = new Set<string>();
-  let safety = 30;
-  while (wrongPairs.size < 3 && safety-- > 0) {
-    const [a, b] = shuffle(workingSurahs).slice(0, 2);
-    const aN = SURAHS.find((s) => s.number === a)?.name;
-    const bN = SURAHS.find((s) => s.number === b)?.name;
-    if (!aN || !bN) continue;
-    const key = `${aN}|${bN}`;
-    if (key !== pairKey && !wrongPairs.has(key) && !wrongPairs.has(`${bN}|${aN}`)) {
-      wrongPairs.add(key);
-    }
-  }
-  const distractors = Array.from(wrongPairs).map((k) => k.split("|") as [string, string]);
-  const { options, correctIndex } = buildOptions(
-    correctPair,
-    distractors,
-    (v) => `${v[0]} — ${v[1]}`,
-  );
-
-  return {
-    id: uid(),
-    mode: "similar",
-    ayahId: ayahA.id,
-    ayahIdSecondary: ayahB.id,
-    prompt: "Bu iki ayet hangi surelerdendir?",
-    arabicPrompt: ayahA.arabic,
-    arabicPromptSecondary: ayahB.arabic,
-    promptCaption: "İKİ AYET — SİRAYLA",
-    options,
-    correctIndex,
-    explanation: `${ayahA.surahName} ${ayahA.ayahNumber} & ${ayahB.surahName} ${ayahB.ayahNumber}`,
-    difficulty,
-  };
-}
-
 // ---- Public API ----
 export function generateQuestion(
   mode: QuizMode,
   difficulty: Difficulty = "medium",
   scope: AyahScope = allQuranScope(),
+  options: GenerateOptions = {},
 ): Question {
+  const strict = options.strict === true;
   let q: Question | null = null;
   switch (mode) {
     case "continue":
-      q = genContinue(scope, difficulty);
+      q = genContinue(scope, difficulty, strict);
       break;
     case "previous":
-      q = genPrevious(scope, difficulty);
+      q = genPrevious(scope, difficulty, strict);
       break;
     case "next":
-      q = genNext(scope, difficulty);
+      q = genNext(scope, difficulty, strict);
       break;
     case "surah":
-      q = genSurah(scope, difficulty);
+      q = genSurah(scope, difficulty, strict);
       break;
     case "juz":
-      q = genJuz(scope, difficulty);
+      q = genJuz(scope, difficulty, strict);
       break;
     case "page_start":
-      q = genPageStart(scope, difficulty);
+      q = genPageStart(scope, difficulty, strict);
       break;
     case "page_end":
-      q = genPageEnd(scope, difficulty);
-      break;
-    case "similar":
-      q = genSimilar(scope, difficulty);
+      q = genPageEnd(scope, difficulty, strict);
       break;
   }
   // If a mode failed entirely (very small scope), fall through modes in
   // order of tolerance. If everything fails, fall back to full-quran
   // continue so we always return *something*.
   if (!q) {
-    q = genContinue(scope, difficulty)
-      || genSurah(scope, difficulty)
-      || genContinue(allQuranScope(), difficulty)!;
+    q = genContinue(scope, difficulty, strict)
+      || genSurah(scope, difficulty, strict)
+      || genContinue(allQuranScope(), difficulty, false)!;
   }
   return q;
 }
@@ -648,6 +602,7 @@ export function generateQuiz(
   difficulty: Difficulty = "medium",
   avoidKeys: string[] = [],
   scope: AyahScope = allQuranScope(),
+  options: GenerateOptions = {},
 ): Question[] {
   const out: Question[] = [];
   const localSeen = new Set<string>();
@@ -659,7 +614,7 @@ export function generateQuiz(
 
   while (out.length < count && attempts < maxAttempts && consecutiveDupes < DUPE_LIMIT) {
     attempts += 1;
-    const q = generateQuestion(mode, difficulty, scope);
+    const q = generateQuestion(mode, difficulty, scope, options);
     const key = questionKey(q);
     if (localSeen.has(key)) {
       consecutiveDupes += 1;
@@ -675,7 +630,7 @@ export function generateQuiz(
   let extraAttempts = 0;
   while (out.length < count && extraAttempts < count * 6) {
     extraAttempts += 1;
-    const q = generateQuestion(mode, difficulty, scope);
+    const q = generateQuestion(mode, difficulty, scope, options);
     const key = questionKey(q);
     if (localSeen.has(key)) continue;
     localSeen.add(key);
@@ -690,16 +645,16 @@ export function generateExam(
   difficulty: Difficulty = "medium",
   avoidKeys: string[] = [],
   scope: AyahScope = allQuranScope(),
+  options: GenerateOptions = {},
 ): Question[] {
   const weighted: QuizMode[] = [
-    "page_start", "page_start",
-    "page_end", "page_end",
+    "page_start", "page_start", "page_start",
+    "page_end", "page_end", "page_end",
     "surah", "surah",
     "juz", "juz",
     "continue",
     "previous",
     "next",
-    "similar",
   ];
   const out: Question[] = [];
   const localSeen = new Set<string>();
@@ -710,7 +665,7 @@ export function generateExam(
   const DUPE_LIMIT = count * 6;
   while (out.length < count && attempts < maxAttempts && consecutiveDupes < DUPE_LIMIT) {
     attempts += 1;
-    const q = generateQuestion(rand(weighted), difficulty, scope);
+    const q = generateQuestion(rand(weighted), difficulty, scope, options);
     const key = questionKey(q);
     if (localSeen.has(key)) {
       consecutiveDupes += 1;
@@ -724,7 +679,7 @@ export function generateExam(
   let extraAttempts = 0;
   while (out.length < count && extraAttempts < count * 6) {
     extraAttempts += 1;
-    const q = generateQuestion(rand(weighted), difficulty, scope);
+    const q = generateQuestion(rand(weighted), difficulty, scope, options);
     const key = questionKey(q);
     if (localSeen.has(key)) continue;
     localSeen.add(key);

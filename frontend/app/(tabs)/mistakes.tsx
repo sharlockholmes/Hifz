@@ -8,6 +8,7 @@ import { Button } from "@/src/components/Button";
 import { Card } from "@/src/components/Card";
 import { useTheme } from "@/src/context/ThemeContext";
 import { QUIZ_MODES } from "@/src/data/quiz-modes";
+import { t } from "@/src/i18n";
 import { Answer } from "@/src/types";
 import { loadMistakes, removeMistake } from "@/src/utils/progress";
 
@@ -34,15 +35,15 @@ export default function MistakesScreen() {
       testID="mistakes-screen"
     >
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom + 60 }]} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.eyebrow, { color: colors.secondary }]}>YANLIŞLAR</Text>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>Hata Defteri</Text>
+        <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("mistakes.eyebrow")}</Text>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>{t("mistakes.title")}</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          Yanlış cevapladığın soruları gözden geçir ve sadece bu sorularla pratik yap.
+          {t("mistakes.subtitle")}
         </Text>
 
         <Button
           testID="practice-mistakes-btn"
-          title="Sadece Yanlışlarla Çalış"
+          title={t("mistakes.practiceBtn")}
           variant="primary"
           fullWidth
           icon={<Ionicons name="refresh" size={18} color={colors.textOnPrimary} />}
@@ -63,10 +64,7 @@ export default function MistakesScreen() {
                 <Ionicons name="checkmark-done" size={28} color={colors.primary} />
               </View>
               <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
-                Hata defterin boş
-              </Text>
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                Soruları çözmeye başlayınca yanlış cevapların burada birikecek.
+                {t("mistakes.empty")}
               </Text>
             </View>
           </Card>
@@ -105,7 +103,9 @@ export default function MistakesScreen() {
                     { backgroundColor: colors.error + "1A", borderColor: colors.error },
                   ]}
                 >
-                  <Text style={[styles.answerLabel, { color: colors.error }]}>SENİN CEVABIN</Text>
+                  <Text style={[styles.answerLabel, { color: colors.error }]}>
+                    {t("quiz.wrong").toUpperCase()}
+                  </Text>
                   <Text style={[styles.answerText, { color: colors.textPrimary }]} numberOfLines={2}>
                     {m.options[m.selectedIndex]}
                   </Text>
@@ -116,7 +116,9 @@ export default function MistakesScreen() {
                     { backgroundColor: colors.success + "1A", borderColor: colors.success },
                   ]}
                 >
-                  <Text style={[styles.answerLabel, { color: colors.success }]}>DOĞRU CEVAP</Text>
+                  <Text style={[styles.answerLabel, { color: colors.success }]}>
+                    {t("quiz.correct").toUpperCase()}
+                  </Text>
                   <Text style={[styles.answerText, { color: colors.textPrimary }]} numberOfLines={3}>
                     {m.options[m.correctIndex]}
                   </Text>
@@ -135,86 +137,25 @@ export default function MistakesScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { padding: 20, paddingBottom: 28 },
-  eyebrow: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.5,
-    textTransform: "uppercase",
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: "700",
-    marginTop: 4,
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontSize: 13,
-    marginTop: 2,
-    marginBottom: 18,
-  },
-  emptyWrap: {
-    alignItems: "center",
-    paddingVertical: 24,
-  },
+  eyebrow: { fontSize: 11, fontWeight: "700", letterSpacing: 1.5, textTransform: "uppercase" },
+  title: { fontSize: 26, fontWeight: "700", marginTop: 4, letterSpacing: -0.5 },
+  subtitle: { fontSize: 13, marginTop: 2, marginBottom: 18 },
+  emptyWrap: { alignItems: "center", paddingVertical: 24 },
   emptyIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    marginBottom: 14,
+    width: 56, height: 56, borderRadius: 16,
+    alignItems: "center", justifyContent: "center", borderWidth: 1, marginBottom: 14,
   },
-  emptyTitle: {
-    fontSize: 17,
-    fontWeight: "700",
-  },
-  emptyText: {
-    fontSize: 13,
-    marginTop: 6,
-    textAlign: "center",
-    lineHeight: 18,
-  },
+  emptyTitle: { fontSize: 15, fontWeight: "600", textAlign: "center", lineHeight: 22 },
   itemHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 10,
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10,
   },
   tag: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
+    flexDirection: "row", alignItems: "center", gap: 4,
+    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, borderWidth: 1,
   },
-  tagText: {
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-  },
-  q: {
-    fontSize: 14,
-    fontWeight: "600",
-    marginBottom: 12,
-    lineHeight: 20,
-  },
-  answerLine: {
-    padding: 10,
-    borderRadius: 10,
-    borderLeftWidth: 3,
-    marginTop: 6,
-  },
-  answerLabel: {
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1,
-    marginBottom: 4,
-  },
-  answerText: {
-    fontSize: 13,
-    fontWeight: "500",
-  },
+  tagText: { fontSize: 10, fontWeight: "700", letterSpacing: 0.5 },
+  q: { fontSize: 14, fontWeight: "600", marginBottom: 12, lineHeight: 20 },
+  answerLine: { padding: 10, borderRadius: 10, borderLeftWidth: 3, marginTop: 6 },
+  answerLabel: { fontSize: 10, fontWeight: "800", letterSpacing: 1, marginBottom: 4 },
+  answerText: { fontSize: 13, fontWeight: "500" },
 });

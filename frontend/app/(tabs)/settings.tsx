@@ -1,40 +1,49 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Modal, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
+import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/src/components/Button";
-import { Card } from "@/src/components/Card";
+import {
+  SettingPillGroup,
+  SettingRow,
+  SettingSection,
+  SettingSwitchRow,
+} from "@/src/components/settings/SettingRow";
 import { useTheme } from "@/src/context/ThemeContext";
+import { t } from "@/src/i18n";
 import { AppSettings, Difficulty } from "@/src/types";
+import { rangeBadgeLabel } from "@/src/utils/memorization-range";
 import { clearAllProgress } from "@/src/utils/progress";
 
 type ThemeOption = AppSettings["themeMode"];
 
-const THEME_OPTIONS: { key: ThemeOption; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { key: "system", label: "Sistem", icon: "phone-portrait" },
-  { key: "light", label: "Açık", icon: "sunny" },
-  { key: "dark", label: "Koyu", icon: "moon" },
-];
-
-const DIFFICULTY_OPTIONS: { key: Difficulty; label: string }[] = [
-  { key: "easy", label: "Kolay" },
-  { key: "medium", label: "Orta" },
-  { key: "hard", label: "Zor" },
-];
-
-const FONT_OPTIONS: { key: number; label: string }[] = [
-  { key: 0.9, label: "Küçük" },
-  { key: 1.0, label: "Normal" },
-  { key: 1.15, label: "Büyük" },
-  { key: 1.3, label: "Çok Büyük" },
-];
-
 export default function SettingsScreen() {
   const { colors, settings, updateSettings } = useTheme();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetDone, setResetDone] = useState(false);
+
+  const themeOptions = [
+    { key: "system" as ThemeOption, label: t("settings.themeSystem"), icon: "phone-portrait" as const },
+    { key: "light" as ThemeOption, label: t("settings.themeLight"), icon: "sunny" as const },
+    { key: "dark" as ThemeOption, label: t("settings.themeDark"), icon: "moon" as const },
+  ];
+
+  const difficultyOptions = [
+    { key: "easy" as Difficulty, label: t("settings.difficultyEasy") },
+    { key: "medium" as Difficulty, label: t("settings.difficultyMedium") },
+    { key: "hard" as Difficulty, label: t("settings.difficultyHard") },
+  ];
+
+  const fontOptions = [
+    { key: 0.9, label: t("settings.fontSmall") },
+    { key: 1.0, label: t("settings.fontNormal") },
+    { key: 1.15, label: t("settings.fontLarge") },
+    { key: 1.3, label: t("settings.fontXL") },
+  ];
 
   return (
     <SafeAreaView
@@ -42,163 +51,110 @@ export default function SettingsScreen() {
       style={[styles.safe, { backgroundColor: colors.background }]}
       testID="settings-screen"
     >
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom + 60 }]} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.eyebrow, { color: colors.secondary }]}>TERCİHLER</Text>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>Ayarlar</Text>
+      <ScrollView
+        contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom + 60 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("settings.eyebrow")}</Text>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>{t("settings.title")}</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          Uygulamayı kendi tarzına göre kişiselleştir.
+          {t("settings.subtitle")}
         </Text>
 
+        {/* Memorization Range — headline feature */}
+        <SettingSection
+          title={t("settings.memorizationRange.short")}
+          footer={t("settings.memorizationRange.description")}
+        >
+          <SettingRow
+            testID="open-memorization-range"
+            icon="compass"
+            iconColor={colors.secondary}
+            title={t("settings.memorizationRange.title")}
+            subtitle={rangeBadgeLabel(settings.memorizationRange)}
+            showChevron
+            onPress={() => router.push("/settings/memorization-range" as never)}
+          />
+          <SettingSwitchRow
+            divider
+            testID="strict-distractors-switch"
+            icon="lock-closed"
+            iconColor={colors.primary}
+            title={t("settings.memorizationRange.strictModeTitle")}
+            subtitle={t("settings.memorizationRange.strictModeDesc")}
+            value={settings.strictDistractors}
+            onValueChange={(v) => updateSettings({ strictDistractors: v })}
+          />
+        </SettingSection>
+
         {/* Theme */}
-        <Card style={{ marginBottom: 14 }}>
-          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Tema</Text>
-          <View style={styles.optionRow}>
-            {THEME_OPTIONS.map((opt) => {
-              const active = settings.themeMode === opt.key;
-              return (
-                <TouchableOpacity
-                  key={opt.key}
-                  testID={`theme-${opt.key}`}
-                  onPress={() => updateSettings({ themeMode: opt.key })}
-                  style={[
-                    styles.optionPill,
-                    {
-                      backgroundColor: active ? colors.primary : colors.surfaceSecondary,
-                      borderColor: active ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name={opt.icon}
-                    size={16}
-                    color={active ? "#fff" : colors.textPrimary}
-                  />
-                  <Text
-                    style={[
-                      styles.optionText,
-                      { color: active ? "#fff" : colors.textPrimary },
-                    ]}
-                  >
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </Card>
+        <SettingSection title={t("settings.themeTitle")}>
+          <SettingPillGroup
+            testIDPrefix="theme"
+            value={settings.themeMode}
+            options={themeOptions}
+            onChange={(v) => updateSettings({ themeMode: v })}
+          />
+        </SettingSection>
 
         {/* Difficulty */}
-        <Card style={{ marginBottom: 14 }}>
-          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Zorluk Seviyesi</Text>
-          <View style={styles.optionRow}>
-            {DIFFICULTY_OPTIONS.map((opt) => {
-              const active = settings.difficulty === opt.key;
-              return (
-                <TouchableOpacity
-                  key={opt.key}
-                  testID={`difficulty-${opt.key}`}
-                  onPress={() => updateSettings({ difficulty: opt.key })}
-                  style={[
-                    styles.optionPill,
-                    {
-                      backgroundColor: active ? colors.secondary : colors.surfaceSecondary,
-                      borderColor: active ? colors.secondary : colors.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.optionText,
-                      { color: active ? "#fff" : colors.textPrimary },
-                    ]}
-                  >
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </Card>
+        <SettingSection title={t("settings.difficultyTitle")}>
+          <SettingPillGroup
+            testIDPrefix="difficulty"
+            value={settings.difficulty}
+            options={difficultyOptions}
+            onChange={(v) => updateSettings({ difficulty: v })}
+          />
+        </SettingSection>
 
-        {/* Font Size */}
-        <Card style={{ marginBottom: 14 }}>
-          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Yazı Boyutu</Text>
-          <View style={styles.optionRow}>
-            {FONT_OPTIONS.map((opt) => {
-              const active = Math.abs(settings.fontScale - opt.key) < 0.05;
-              return (
-                <TouchableOpacity
-                  key={opt.key}
-                  testID={`font-${opt.label}`}
-                  onPress={() => updateSettings({ fontScale: opt.key })}
-                  style={[
-                    styles.optionPill,
-                    {
-                      backgroundColor: active ? colors.primary : colors.surfaceSecondary,
-                      borderColor: active ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.optionText,
-                      { color: active ? "#fff" : colors.textPrimary, fontSize: 13 * opt.key },
-                    ]}
-                  >
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </Card>
+        {/* Font size */}
+        <SettingSection title={t("settings.fontTitle")}>
+          <SettingPillGroup
+            testIDPrefix="font"
+            value={settings.fontScale}
+            options={fontOptions}
+            compareEpsilon={0.05}
+            onChange={(v) => updateSettings({ fontScale: v })}
+          />
+        </SettingSection>
 
         {/* Sound */}
-        <Card style={{ marginBottom: 14 }}>
-          <View style={styles.rowSpread}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Ses Efektleri</Text>
-              <Text style={[styles.hint, { color: colors.textSecondary }]}>
-                Doğru/yanlış cevaplarda haptic ve ses bildirimi.
-              </Text>
-            </View>
-            <Switch
-              testID="sound-switch"
-              value={settings.soundEnabled}
-              onValueChange={(v) => updateSettings({ soundEnabled: v })}
-              trackColor={{ false: colors.border, true: colors.primary }}
-              thumbColor="#fff"
-            />
-          </View>
-        </Card>
+        <SettingSection title={t("settings.soundTitle")}>
+          <SettingSwitchRow
+            testID="sound-switch"
+            icon="musical-notes"
+            title={t("settings.soundTitle")}
+            subtitle={t("settings.soundDesc")}
+            value={settings.soundEnabled}
+            onValueChange={(v) => updateSettings({ soundEnabled: v })}
+          />
+        </SettingSection>
 
         {/* Reset */}
-        <Card style={{ marginBottom: 14 }}>
-          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Veri Yönetimi</Text>
-          <Text style={[styles.hint, { color: colors.textSecondary, marginBottom: 12 }]}>
-            Tüm istatistikler, hata defteri ve oturum geçmişin silinir. Geri alınamaz.
-          </Text>
-          <Button
+        <SettingSection title={t("settings.resetTitle")} footer={t("settings.resetDesc")}>
+          <SettingRow
             testID="reset-progress-btn"
-            title="Tüm İlerlemeyi Sıfırla"
-            variant="secondary"
-            icon={<Ionicons name="trash" size={18} color={colors.secondary} />}
+            icon="trash"
+            iconColor={colors.error}
+            title={t("settings.resetBtn")}
             onPress={() => setConfirmReset(true)}
-            fullWidth
+            showChevron
           />
-        </Card>
+        </SettingSection>
 
-        <Card>
-          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Hakkında</Text>
-          <Text style={[styles.hint, { color: colors.textSecondary, marginTop: 6 }]}>
-            Hafızlık Sınav Hazırlık · v1.0.0
-          </Text>
-          <Text style={[styles.hint, { color: colors.textSecondary, marginTop: 4 }]}>
-            Cüz 30 (Amme) örnek veritabanı ile geliştirilmiştir. İleride tüm Kuran veritabanına genişletilebilir.
-          </Text>
-        </Card>
+        {/* About */}
+        <SettingSection title={t("settings.aboutTitle")}>
+          <View style={styles.aboutBody}>
+            <Text style={[styles.aboutText, { color: colors.textPrimary }]}>
+              {t("settings.aboutVersion")}
+            </Text>
+            <Text style={[styles.aboutText, { color: colors.textSecondary, marginTop: 4 }]}>
+              {t("settings.aboutDesc")}
+            </Text>
+          </View>
+        </SettingSection>
 
-        <View style={{ height: 30 }} />
+        <View style={{ height: 20 }} />
       </ScrollView>
 
       {/* Reset confirmation modal */}
@@ -224,17 +180,15 @@ export default function SettingsScreen() {
               <Ionicons name="warning" size={26} color={colors.error} />
             </View>
             <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
-              {resetDone ? "Sıfırlandı" : "Emin misin?"}
+              {resetDone ? t("settings.resetDoneTitle") : t("settings.resetConfirmTitle")}
             </Text>
             <Text style={[styles.modalText, { color: colors.textSecondary }]}>
-              {resetDone
-                ? "Tüm ilerleme verilerin başarıyla silindi."
-                : "Tüm istatistikler, oturumlar ve hata defterin kalıcı olarak silinecek."}
+              {resetDone ? t("settings.resetDoneText") : t("settings.resetConfirmText")}
             </Text>
             {resetDone ? (
               <Button
                 testID="reset-close-btn"
-                title="Tamam"
+                title={t("common.ok")}
                 fullWidth
                 onPress={() => {
                   setConfirmReset(false);
@@ -246,7 +200,7 @@ export default function SettingsScreen() {
               <View style={styles.modalActions}>
                 <Button
                   testID="reset-cancel-btn"
-                  title="Vazgeç"
+                  title={t("common.cancel")}
                   variant="secondary"
                   onPress={() => setConfirmReset(false)}
                   fullWidth
@@ -254,7 +208,7 @@ export default function SettingsScreen() {
                 <View style={{ height: 8 }} />
                 <Button
                   testID="reset-confirm-btn"
-                  title="Evet, Sıfırla"
+                  title={t("settings.resetConfirmBtn")}
                   onPress={async () => {
                     await clearAllProgress();
                     setResetDone(true);
@@ -272,7 +226,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { padding: 20, paddingBottom: 28 },
+  scroll: { padding: 20 },
   eyebrow: {
     fontSize: 11,
     fontWeight: "700",
@@ -290,38 +244,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
     marginBottom: 18,
   },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    marginBottom: 12,
+  aboutBody: {
+    padding: 14,
   },
-  optionRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  optionPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 999,
-    borderWidth: 1,
-    minHeight: 38,
-  },
-  optionText: {
-    fontWeight: "600",
+  aboutText: {
     fontSize: 13,
-  },
-  rowSpread: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  hint: {
-    fontSize: 12,
-    lineHeight: 17,
+    lineHeight: 18,
   },
   modalOverlay: {
     flex: 1,

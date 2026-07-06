@@ -18,7 +18,6 @@ const MODES: QuizMode[] = [
   "continue",
   "previous",
   "next",
-  "similar",
 ];
 
 interface ModeReport {
@@ -38,11 +37,8 @@ function validateQuestion(q: ReturnType<typeof generateQuestion>): string[] {
   const seen = new Set(q.options);
   if (seen.size !== q.options.length) issues.push("duplicate options");
   // For modes that show Arabic prompt, ensure it exists
-  if (["continue", "previous", "next", "surah", "juz", "similar"].includes(q.mode)) {
+  if (["continue", "previous", "next", "surah", "juz"].includes(q.mode)) {
     if (!q.arabicPrompt) issues.push(`mode ${q.mode} missing arabicPrompt`);
-  }
-  if (q.mode === "similar" && !q.arabicPromptSecondary) {
-    issues.push("similar mode missing secondary arabic prompt");
   }
   return issues;
 }

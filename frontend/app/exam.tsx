@@ -12,6 +12,8 @@ import { ScreenHeader } from "@/src/components/Common";
 import { OptionButton } from "@/src/components/OptionButton";
 import { ProgressBar } from "@/src/components/ProgressBar";
 import { useTheme } from "@/src/context/ThemeContext";
+import { useMemorizationScope } from "@/src/hooks/use-memorization-scope";
+import { t } from "@/src/i18n";
 import { Answer, Question, SessionResult } from "@/src/types";
 import {
   addAnswerToStats,
@@ -35,6 +37,7 @@ export default function ExamScreen() {
   const router = useRouter();
   const { colors, settings } = useTheme();
   const insets = useSafeAreaInsets();
+  const scope = useMemorizationScope();
 
   const [questions, setQuestions] = useState<Question[]>([]);
   const [idx, setIdx] = useState(0);
@@ -66,7 +69,11 @@ export default function ExamScreen() {
 
   const start = async () => {
     const avoid = await loadRecentKeys();
-    setQuestions(generateExam(EXAM_QUESTIONS, settings.difficulty, avoid));
+    setQuestions(
+      generateExam(EXAM_QUESTIONS, settings.difficulty, avoid, scope, {
+        strict: settings.strictDistractors,
+      }),
+    );
     setStarted(true);
     startedAtRef.current = Date.now();
   };
@@ -146,33 +153,37 @@ export default function ExamScreen() {
         testID="exam-intro-screen"
       >
         <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom }]}>
-          <ScreenHeader title="Sınav Modu" onBack={() => router.back()} />
+          <ScreenHeader title={t("exam.title")} onBack={() => router.back()} />
 
           <Card style={{ marginTop: 14 }} highlighted>
             <View style={[styles.examIcon, { backgroundColor: colors.primary + "1F" }]}>
               <Ionicons name="ribbon" size={28} color={colors.primary} />
             </View>
             <Text style={[styles.examTitle, { color: colors.textPrimary }]}>
-              Gerçekçi Sınav Deneyimi
+              {t("exam.introTitle")}
             </Text>
             <Text style={[styles.examDesc, { color: colors.textSecondary }]}>
-              Tüm modlardan rastgele 15 soru, 10 dakika süre. Süre dolduğunda sınav otomatik biter.
+              {t("exam.introDesc", { count: EXAM_QUESTIONS, minutes: 10 })}
             </Text>
 
             <View style={styles.examInfo}>
               <View style={styles.examInfoItem}>
                 <Ionicons name="help-circle" size={18} color={colors.secondary} />
                 <Text style={[styles.examInfoText, { color: colors.textPrimary }]}>
-                  {EXAM_QUESTIONS} soru
+                  {t("exam.questionsLabel", { count: EXAM_QUESTIONS })}
                 </Text>
               </View>
               <View style={styles.examInfoItem}>
                 <Ionicons name="time" size={18} color={colors.secondary} />
-                <Text style={[styles.examInfoText, { color: colors.textPrimary }]}>10 dk</Text>
+                <Text style={[styles.examInfoText, { color: colors.textPrimary }]}>
+                  {t("exam.timeLabel", { minutes: 10 })}
+                </Text>
               </View>
               <View style={styles.examInfoItem}>
                 <Ionicons name="medal" size={18} color={colors.secondary} />
-                <Text style={[styles.examInfoText, { color: colors.textPrimary }]}>%70 başarı</Text>
+                <Text style={[styles.examInfoText, { color: colors.textPrimary }]}>
+                  {t("exam.passLabel", { pct: 70 })}
+                </Text>
               </View>
             </View>
           </Card>
@@ -180,7 +191,7 @@ export default function ExamScreen() {
           <View style={{ height: 14 }} />
           <Button
             testID="exam-start-btn"
-            title="Sınava Başla"
+            title={t("exam.startBtn")}
             fullWidth
             icon={<Ionicons name="play" size={18} color={colors.textOnPrimary} />}
             onPress={start}
@@ -205,7 +216,7 @@ export default function ExamScreen() {
         testID="exam-result-screen"
       >
         <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom }]}>
-          <ScreenHeader title="Sınav Sonucu" onBack={() => router.back()} />
+          <ScreenHeader title={t("exam.resultTitle")} onBack={() => router.back()} />
 
           <Card style={{ marginTop: 16, alignItems: "center", paddingVertical: 26 }} highlighted={passed}>
             <View
@@ -223,13 +234,13 @@ export default function ExamScreen() {
               />
             </View>
             <Text style={[styles.resultEyebrow, { color: colors.secondary }]}>
-              {passed ? "BAŞARILI" : "DAHA İYİSİ MÜMKÜN"}
+              {passed ? t("exam.passed") : t("exam.failed")}
             </Text>
             <Text style={[styles.resultTitle, { color: colors.textPrimary }]}>
               %{acc}
             </Text>
             <Text style={[styles.resultSub, { color: colors.textSecondary }]}>
-              {correctCount} doğru · {wrongCount} yanlış · {unanswered} boş
+              {t("exam.resultSub", { correct: correctCount, wrong: wrongCount, unanswered })}
             </Text>
             <View style={{ width: "100%", marginTop: 18 }}>
               <ProgressBar value={acc / 100} goldFill={passed} />
@@ -247,7 +258,7 @@ export default function ExamScreen() {
                   { color: passed ? colors.success : colors.error },
                 ]}
               >
-                {passed ? "Geçer not %70 üzerinde" : "Geçer not için %70 gerekli"}
+                {passed ? t("exam.passLineOk") : t("exam.passLineFail")}
               </Text>
             </View>
           </Card>
@@ -255,7 +266,7 @@ export default function ExamScreen() {
           <View style={{ height: 14 }} />
           <Button
             testID="exam-retry-btn"
-            title="Yeni Sınav Başlat"
+            title={t("exam.retryBtn")}
             fullWidth
             icon={<Ionicons name="refresh" size={18} color={colors.textOnPrimary} />}
             onPress={() => {
@@ -266,7 +277,7 @@ export default function ExamScreen() {
           <View style={{ height: 10 }} />
           <Button
             testID="exam-home-btn"
-            title="Ana Sayfaya Dön"
+            title={t("quiz.home")}
             variant="secondary"
             fullWidth
             onPress={() => router.replace("/(tabs)")}
@@ -298,8 +309,8 @@ export default function ExamScreen() {
     >
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom }]} showsVerticalScrollIndicator={false}>
         <ScreenHeader
-          title="Sınav"
-          subtitle={`Soru ${idx + 1} / ${questions.length}`}
+          title={t("exam.liveTitle")}
+          subtitle={t("quiz.questionOf", { current: idx + 1, total: questions.length })}
           onBack={() => router.back()}
           right={
             <View
@@ -362,7 +373,7 @@ export default function ExamScreen() {
         <View style={{ height: 16 }} />
         <Button
           testID="next-question-btn"
-          title={idx + 1 >= questions.length ? "Sınavı Bitir" : "Sonraki Soru"}
+          title={idx + 1 >= questions.length ? t("exam.finishBtn") : t("quiz.nextQuestion")}
           fullWidth
           disabled={!revealed}
           icon={

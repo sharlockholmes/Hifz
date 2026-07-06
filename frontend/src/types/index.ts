@@ -5,8 +5,7 @@ export type QuizMode =
   | "juz" // Cüz Bulma (PRIORITY)
   | "continue" // Ayet Devam Ettirme
   | "previous" // Önceki Ayet
-  | "next" // Sonraki Ayet
-  | "similar"; // Benzer Ayetler
+  | "next"; // Sonraki Ayet
 
 export type Difficulty = "easy" | "medium" | "hard";
 
@@ -14,10 +13,8 @@ export interface Question {
   id: string;
   mode: QuizMode;
   ayahId: string; // primary reference ayah
-  ayahIdSecondary?: string; // for similar mode (two-ayah questions)
   prompt: string; // Turkish prompt
   arabicPrompt?: string; // primary arabic shown to user
-  arabicPromptSecondary?: string; // secondary arabic (similar mode)
   promptCaption?: string; // optional caption above ayah cards (e.g. page number)
   arabicOptions?: boolean; // whether the option text is Arabic (so RTL/Quran font)
   options: string[];
@@ -99,6 +96,10 @@ export interface AppSettings {
   difficulty: Difficulty;
   soundEnabled: boolean;
   memorizationRange: MemorizationRange;
+  /** When true, distractor options are restricted to the memorization
+   *  range too. When false (default), distractors can be pulled from
+   *  the entire Quran so the four options are always distinct. */
+  strictDistractors: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -107,6 +108,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   difficulty: "medium",
   soundEnabled: true,
   memorizationRange: DEFAULT_MEMORIZATION_RANGE,
+  strictDistractors: false,
 };
 
 // In-progress session for resume feature

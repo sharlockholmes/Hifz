@@ -7,6 +7,7 @@ import { BarChart, BarData } from "@/src/components/BarChart";
 import { Card } from "@/src/components/Card";
 import { ProgressBar } from "@/src/components/ProgressBar";
 import { useTheme } from "@/src/context/ThemeContext";
+import { t } from "@/src/i18n";
 import { DailyStats } from "@/src/types";
 import {
   AggregateStats,
@@ -78,68 +79,57 @@ export default function StatsScreen() {
       testID="stats-screen"
     >
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom + 60 }]} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.eyebrow, { color: colors.secondary }]}>İLERLEME</Text>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>İstatistikler</Text>
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          Hafızlık çalışmandaki tutarlılığını izle.
-        </Text>
+        <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("stats.eyebrow")}</Text>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>{t("stats.title")}</Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{t("stats.subtitle")}</Text>
 
-        {/* Big stat grid */}
         <View style={styles.grid}>
           <Card style={styles.metricCard}>
-            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>TOPLAM SORU</Text>
-            <Text style={[styles.metricValue, { color: colors.textPrimary }]}>
-              {agg?.total ?? 0}
-            </Text>
+            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>{t("stats.totalQuestionsShort")}</Text>
+            <Text style={[styles.metricValue, { color: colors.textPrimary }]}>{agg?.total ?? 0}</Text>
           </Card>
           <Card style={styles.metricCard}>
-            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>İSABET %</Text>
-            <Text style={[styles.metricValue, { color: colors.primary }]}>
-              {agg?.accuracy ?? 0}%
-            </Text>
+            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>{t("stats.accuracyShort")}</Text>
+            <Text style={[styles.metricValue, { color: colors.primary }]}>{agg?.accuracy ?? 0}%</Text>
           </Card>
           <Card style={styles.metricCard}>
-            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>DOĞRU</Text>
-            <Text style={[styles.metricValue, { color: colors.success }]}>
-              {agg?.correct ?? 0}
-            </Text>
+            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>{t("stats.correctShort")}</Text>
+            <Text style={[styles.metricValue, { color: colors.success }]}>{agg?.correct ?? 0}</Text>
           </Card>
           <Card style={styles.metricCard}>
-            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>YANLIŞ</Text>
-            <Text style={[styles.metricValue, { color: colors.error }]}>
-              {agg?.wrong ?? 0}
-            </Text>
+            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>{t("stats.wrongShort")}</Text>
+            <Text style={[styles.metricValue, { color: colors.error }]}>{agg?.wrong ?? 0}</Text>
           </Card>
         </View>
 
-        {/* Streak */}
         <Card style={{ marginTop: 14 }}>
           <View style={styles.streakRow}>
             <View>
-              <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
-                GÜNLÜK SERİ
-              </Text>
+              <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>{t("stats.dailyStreakShort")}</Text>
               <Text style={[styles.metricValue, { color: colors.secondary }]}>
-                {agg?.streak ?? 0} gün
+                {agg?.streak ?? 0} {t("common.of") === "/" ? t("stats.daysUnit") : t("stats.daysUnit")}
               </Text>
             </View>
             <View style={{ flex: 1, marginLeft: 18 }}>
-              <ProgressBar value={Math.min(1, (agg?.streak ?? 0) / 30)} label="30 günlük hedef" goldFill />
+              <ProgressBar value={Math.min(1, (agg?.streak ?? 0) / 30)} label={t("stats.streakGoal")} goldFill />
             </View>
           </View>
         </Card>
 
-        {/* Chart */}
         <Card style={{ marginTop: 14 }}>
           <View style={styles.chartHead}>
-            <Text style={[styles.chartTitle, { color: colors.textPrimary }]}>İlerleme Grafiği</Text>
+            <Text style={[styles.chartTitle, { color: colors.textPrimary }]}>{t("stats.chartTitle")}</Text>
           </View>
 
-          {/* Range pills */}
           <View style={styles.pillRow}>
-            {(["week", "month", "all"] as const).map((r) => {
+            {(
+              [
+                ["week", t("stats.rangeWeek")],
+                ["month", t("stats.rangeMonth")],
+                ["all", t("stats.rangeAll")],
+              ] as const
+            ).map(([r, label]) => {
               const active = range === r;
-              const label = r === "week" ? "Hafta" : r === "month" ? "Ay" : "Tüm";
               return (
                 <TouchableOpacity
                   key={r}
@@ -153,13 +143,7 @@ export default function StatsScreen() {
                     },
                   ]}
                 >
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: "700",
-                      color: active ? "#fff" : colors.textPrimary,
-                    }}
-                  >
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: active ? "#fff" : colors.textPrimary }}>
                     {label}
                   </Text>
                 </TouchableOpacity>
@@ -171,25 +155,18 @@ export default function StatsScreen() {
             <BarChart data={chartData} height={140} testID="progress-chart" />
           </View>
 
-          {/* Period totals */}
           <View style={styles.periodRow}>
             <View style={styles.periodItem}>
-              <Text style={[styles.periodLabel, { color: colors.textSecondary }]}>Soru</Text>
-              <Text style={[styles.periodValue, { color: colors.textPrimary }]}>
-                {periodTotals.total}
-              </Text>
+              <Text style={[styles.periodLabel, { color: colors.textSecondary }]}>{t("stats.periodQuestions")}</Text>
+              <Text style={[styles.periodValue, { color: colors.textPrimary }]}>{periodTotals.total}</Text>
             </View>
             <View style={styles.periodItem}>
-              <Text style={[styles.periodLabel, { color: colors.textSecondary }]}>Doğru</Text>
-              <Text style={[styles.periodValue, { color: colors.success }]}>
-                {periodTotals.correct}
-              </Text>
+              <Text style={[styles.periodLabel, { color: colors.textSecondary }]}>{t("stats.periodCorrect")}</Text>
+              <Text style={[styles.periodValue, { color: colors.success }]}>{periodTotals.correct}</Text>
             </View>
             <View style={styles.periodItem}>
-              <Text style={[styles.periodLabel, { color: colors.textSecondary }]}>İsabet</Text>
-              <Text style={[styles.periodValue, { color: colors.secondary }]}>
-                {periodAccuracy}%
-              </Text>
+              <Text style={[styles.periodLabel, { color: colors.textSecondary }]}>{t("stats.periodAccuracy")}</Text>
+              <Text style={[styles.periodValue, { color: colors.secondary }]}>{periodAccuracy}%</Text>
             </View>
           </View>
         </Card>
@@ -203,83 +180,23 @@ export default function StatsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { padding: 20, paddingBottom: 28 },
-  eyebrow: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.5,
-    textTransform: "uppercase",
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: "700",
-    marginTop: 4,
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontSize: 13,
-    marginTop: 2,
-    marginBottom: 18,
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-  },
-  metricCard: {
-    width: "47.5%",
-    flexGrow: 1,
-  },
-  metricLabel: {
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 1,
-  },
-  metricValue: {
-    fontSize: 24,
-    fontWeight: "700",
-    marginTop: 6,
-    letterSpacing: -0.5,
-  },
-  streakRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  chartHead: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  chartTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  pillRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginTop: 12,
-  },
-  pill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
+  eyebrow: { fontSize: 11, fontWeight: "700", letterSpacing: 1.5, textTransform: "uppercase" },
+  title: { fontSize: 26, fontWeight: "700", marginTop: 4, letterSpacing: -0.5 },
+  subtitle: { fontSize: 13, marginTop: 2, marginBottom: 18 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  metricCard: { width: "47.5%", flexGrow: 1 },
+  metricLabel: { fontSize: 10, fontWeight: "700", letterSpacing: 1 },
+  metricValue: { fontSize: 24, fontWeight: "700", marginTop: 6, letterSpacing: -0.5 },
+  streakRow: { flexDirection: "row", alignItems: "center" },
+  chartHead: { flexDirection: "row", justifyContent: "space-between" },
+  chartTitle: { fontSize: 16, fontWeight: "700" },
+  pillRow: { flexDirection: "row", gap: 8, marginTop: 12 },
+  pill: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1 },
   periodRow: {
-    flexDirection: "row",
-    marginTop: 16,
-    paddingTop: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(150,150,150,0.2)",
+    flexDirection: "row", marginTop: 16, paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(150,150,150,0.2)",
   },
   periodItem: { flex: 1 },
-  periodLabel: {
-    fontSize: 10,
-    fontWeight: "600",
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-  },
-  periodValue: {
-    fontSize: 18,
-    fontWeight: "700",
-    marginTop: 4,
-  },
+  periodLabel: { fontSize: 10, fontWeight: "600", letterSpacing: 0.8, textTransform: "uppercase" },
+  periodValue: { fontSize: 18, fontWeight: "700", marginTop: 4 },
 });

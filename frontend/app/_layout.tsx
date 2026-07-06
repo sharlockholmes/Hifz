@@ -68,6 +68,7 @@ function RootStack() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="quiz/[mode]" />
         <Stack.Screen name="exam" />
+        <Stack.Screen name="settings/memorization-range" />
       </Stack>
     </NavThemeProvider>
   );

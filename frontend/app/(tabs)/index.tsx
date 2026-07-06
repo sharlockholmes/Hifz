@@ -17,7 +17,9 @@ import { StatChip } from "@/src/components/Common";
 import { ProgressBar } from "@/src/components/ProgressBar";
 import { useTheme } from "@/src/context/ThemeContext";
 import { QUIZ_MODES, getModeMeta } from "@/src/data/quiz-modes";
+import { t } from "@/src/i18n";
 import { InProgressSession, SessionResult } from "@/src/types";
+import { rangeBadgeLabel } from "@/src/utils/memorization-range";
 import {
   AggregateStats,
   computeAggregate,
@@ -33,7 +35,7 @@ const COL_W = (width - 24 * 2 - GUTTER) / 2;
 const DAILY_GOAL = 20;
 
 export default function Home() {
-  const { colors, mode } = useTheme();
+  const { colors, mode, settings } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [agg, setAgg] = useState<AggregateStats | null>(null);
@@ -71,12 +73,12 @@ export default function Home() {
         {/* Greeting */}
         <View style={styles.greetingRow}>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.eyebrow, { color: colors.secondary }]}>HAFIZLIK</Text>
+            <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("greeting.eyebrow")}</Text>
             <Text style={[styles.greeting, { color: colors.textPrimary }]}>
-              Esselamü Aleyküm
+              {t("greeting.hello")}
             </Text>
             <Text style={[styles.subGreeting, { color: colors.textSecondary }]}>
-              Bugün hafızanı pekiştirme zamanı.
+              {t("greeting.subtitle")}
             </Text>
           </View>
           <View
@@ -87,10 +89,34 @@ export default function Home() {
           >
             <Ionicons name="flame" size={16} color={colors.secondary} />
             <Text style={[styles.streakText, { color: colors.textPrimary }]}>
-              {agg?.streak ?? 0} gün
+              {t("greeting.streakDays", { count: agg?.streak ?? 0 })}
             </Text>
           </View>
         </View>
+
+        {/* Active memorization range badge */}
+        <TouchableOpacity
+          testID="home-range-badge"
+          onPress={() => router.push("/settings/memorization-range" as never)}
+          activeOpacity={0.85}
+          style={[
+            styles.rangeBadge,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <Ionicons name="compass" size={16} color={colors.secondary} />
+          <Text
+            style={[styles.rangeBadgeText, { color: colors.textPrimary }]}
+            numberOfLines={1}
+          >
+            <Text style={{ color: colors.textSecondary, fontWeight: "600" }}>
+              {t("home.rangeBadgePrefix")}
+            </Text>
+            {"  "}
+            {rangeBadgeLabel(settings.memorizationRange)}
+          </Text>
+          <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
+        </TouchableOpacity>
 
         {/* Daily progress card */}
         <LinearGradient
@@ -105,9 +131,9 @@ export default function Home() {
         >
           <View style={styles.heroTop}>
             <View>
-              <Text style={styles.heroEyebrow}>BUGÜNKÜ HEDEF</Text>
+              <Text style={styles.heroEyebrow}>{t("home.dailyGoalEyebrow")}</Text>
               <Text style={styles.heroTitle}>
-                {agg?.today.total ?? 0} / {DAILY_GOAL} soru
+                {t("home.dailyGoal", { done: agg?.today.total ?? 0, goal: DAILY_GOAL })}
               </Text>
             </View>
             <View style={styles.heroIcon}>
@@ -131,15 +157,15 @@ export default function Home() {
 
           <View style={styles.heroStatsRow}>
             <View>
-              <Text style={styles.heroMini}>Doğru</Text>
+              <Text style={styles.heroMini}>{t("home.correct")}</Text>
               <Text style={styles.heroBig}>{agg?.today.correct ?? 0}</Text>
             </View>
             <View>
-              <Text style={styles.heroMini}>Yanlış</Text>
+              <Text style={styles.heroMini}>{t("home.wrong")}</Text>
               <Text style={styles.heroBig}>{agg?.today.wrong ?? 0}</Text>
             </View>
             <View>
-              <Text style={styles.heroMini}>İsabet</Text>
+              <Text style={styles.heroMini}>{t("home.accuracy")}</Text>
               <Text style={styles.heroBig}>
                 {agg && agg.today.total > 0
                   ? Math.round((agg.today.correct / agg.today.total) * 100)
@@ -176,12 +202,12 @@ export default function Home() {
           >
             <Ionicons name="play-circle" size={22} color={colors.primary} />
             <Text style={[styles.quickText, { color: colors.textPrimary }]} numberOfLines={1}>
-              Devam Et
+              {t("home.quickContinue")}
             </Text>
             <Text style={[styles.quickSub, { color: colors.textSecondary }]} numberOfLines={1}>
               {inProgress && resumeMeta
                 ? `${resumeMeta.shortTitle} · ${resumeQuestion}/${resumeTotal}`
-                : "Yarım soru yok"}
+                : t("home.noResumeAvailable")}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -194,10 +220,10 @@ export default function Home() {
           >
             <Ionicons name="ribbon" size={22} color="#fff" />
             <Text style={[styles.quickText, { color: "#fff" }]} numberOfLines={1}>
-              Sınav Modu
+              {t("home.quickExam")}
             </Text>
             <Text style={[styles.quickSub, { color: "rgba(255,255,255,0.7)" }]} numberOfLines={1}>
-              Süreli, 15 soru
+              {t("home.quickExamSub")}
             </Text>
           </TouchableOpacity>
         </View>
@@ -207,7 +233,7 @@ export default function Home() {
           <StatChip
             icon="checkmark-done"
             value={agg?.correct ?? 0}
-            label="Toplam Doğru"
+            label={t("home.chipTotalCorrect")}
             accent="primary"
             testID="chip-total-correct"
           />
@@ -215,7 +241,7 @@ export default function Home() {
           <StatChip
             icon="trending-up"
             value={`${agg?.accuracy ?? 0}%`}
-            label="İsabet Oranı"
+            label={t("home.chipAccuracy")}
             accent="gold"
             testID="chip-accuracy"
           />
@@ -224,9 +250,11 @@ export default function Home() {
         {/* Modes header */}
         <View style={styles.sectionHead}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-            Çalışma Modları
+            {t("home.modesTitle")}
           </Text>
-          <Text style={[styles.sectionMore, { color: colors.textSecondary }]}>8 mod</Text>
+          <Text style={[styles.sectionMore, { color: colors.textSecondary }]}>
+            {t("home.modesBadge")}
+          </Text>
         </View>
 
         {/* Bento grid */}
@@ -283,7 +311,7 @@ export default function Home() {
                   {m.description}
                 </Text>
                 <View style={styles.modeFooter}>
-                  <Text style={[styles.modeCta, { color: textColor }]}>Başla</Text>
+                  <Text style={[styles.modeCta, { color: textColor }]}>{t("home.modeStart")}</Text>
                   <Ionicons name="arrow-forward" size={14} color={textColor} />
                 </View>
               </TouchableOpacity>
@@ -294,14 +322,14 @@ export default function Home() {
         {/* Last session summary */}
         {last ? (
           <Card style={{ marginTop: 8 }} testID="last-session-card">
-            <Text style={[styles.eyebrow, { color: colors.secondary }]}>SON OTURUM</Text>
+            <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("home.lastSessionEyebrow")}</Text>
             <Text style={[styles.lastTitle, { color: colors.textPrimary }]}>
-              {last.mode === "exam" ? "Sınav" : QUIZ_MODES.find((q) => q.key === last.mode)?.title || last.mode}
+              {last.mode === "exam" ? t("exam.title") : QUIZ_MODES.find((q) => q.key === last.mode)?.title || last.mode}
             </Text>
             <View style={{ height: 10 }} />
             <ProgressBar
               value={last.total > 0 ? last.correct / last.total : 0}
-              label={`${last.correct} doğru / ${last.total} toplam`}
+              label={t("home.lastSessionSummary", { correct: last.correct, total: last.total })}
               goldFill
             />
           </Card>
@@ -348,6 +376,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   streakText: { fontSize: 12, fontWeight: "700" },
+  rangeBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 14,
+  },
+  rangeBadgeText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "700",
+  },
   heroCard: {
     borderRadius: 22,
     padding: 20,

@@ -13,6 +13,8 @@ import { OptionButton } from "@/src/components/OptionButton";
 import { ProgressBar } from "@/src/components/ProgressBar";
 import { useTheme } from "@/src/context/ThemeContext";
 import { getModeMeta } from "@/src/data/quiz-modes";
+import { useMemorizationScope } from "@/src/hooks/use-memorization-scope";
+import { t } from "@/src/i18n";
 import { Answer, InProgressSession, Question, QuizMode, SessionResult } from "@/src/types";
 import {
   addAnswerToStats,
@@ -47,11 +49,12 @@ export default function QuizScreen() {
   const router = useRouter();
   const { colors, settings } = useTheme();
   const insets = useSafeAreaInsets();
+  const scope = useMemorizationScope();
 
   const isMistakes = mode === "mistakes-only";
   const quizMode = (isMistakes ? "continue" : (mode as QuizMode)) || "continue";
   const meta = isMistakes
-    ? { title: "Yanlışlarımla Çalış", shortTitle: "Yanlışlar" }
+    ? { title: t("quiz.mistakesTitle"), shortTitle: t("quiz.mistakesShort") }
     : getModeMeta(quizMode);
 
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -96,7 +99,11 @@ export default function QuizScreen() {
         setQuestions(qs);
       } else {
         const avoid = await loadRecentKeys();
-        setQuestions(generateQuiz(quizMode, QUESTIONS_PER_SESSION, settings.difficulty, avoid));
+        setQuestions(
+          generateQuiz(quizMode, QUESTIONS_PER_SESSION, settings.difficulty, avoid, scope, {
+            strict: settings.strictDistractors,
+          }),
+        );
       }
       setReady(true);
     })();
@@ -218,7 +225,7 @@ export default function QuizScreen() {
         <ScrollView
           contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom }]}
         >
-          <ScreenHeader title="Sonuç" onBack={() => router.back()} />
+          <ScreenHeader title={t("quiz.resultTitle")} onBack={() => router.back()} />
           <Card style={{ marginTop: 16, alignItems: "center", paddingVertical: 26 }}>
             <View
               style={[
@@ -233,13 +240,13 @@ export default function QuizScreen() {
               />
             </View>
             <Text style={[styles.resultEyebrow, { color: colors.secondary }]}>
-              {passed ? "TEBRİKLER" : "DEVAM ET"}
+              {passed ? t("quiz.resultCongrats") : t("quiz.resultKeepGoing")}
             </Text>
             <Text style={[styles.resultTitle, { color: colors.textPrimary }]}>
-              %{acc} isabet
+              {t("quiz.resultAccuracy", { acc })}
             </Text>
             <Text style={[styles.resultSub, { color: colors.textSecondary }]}>
-              {correctCount} doğru / {wrongCount} yanlış · {total} soru
+              {t("quiz.resultSummary", { correct: correctCount, wrong: wrongCount, total })}
             </Text>
             <View style={{ width: "100%", marginTop: 20 }}>
               <ProgressBar value={acc / 100} goldFill={passed} />
@@ -249,7 +256,7 @@ export default function QuizScreen() {
           <View style={{ height: 14 }} />
           <Button
             testID="result-retry-btn"
-            title="Tekrar Çöz"
+            title={t("quiz.retry")}
             fullWidth
             icon={<Ionicons name="refresh" size={18} color={colors.textOnPrimary} />}
             onPress={() => {
@@ -262,7 +269,7 @@ export default function QuizScreen() {
           <View style={{ height: 10 }} />
           <Button
             testID="result-home-btn"
-            title="Ana Sayfaya Dön"
+            title={t("quiz.home")}
             variant="secondary"
             fullWidth
             onPress={() => router.replace("/(tabs)")}
@@ -279,12 +286,12 @@ export default function QuizScreen() {
         style={[styles.safe, { backgroundColor: colors.background }]}
       >
         <View style={styles.empty}>
-          <Text style={{ color: colors.textPrimary, fontSize: 16, marginBottom: 12 }}>
-            Bu modda henüz çözecek soru yok.
+          <Text style={{ color: colors.textPrimary, fontSize: 16, marginBottom: 12, textAlign: "center", paddingHorizontal: 32, lineHeight: 22 }}>
+            {t("quiz.emptyPool")}
           </Text>
           <Button
             testID="empty-back-btn"
-            title="Geri Dön"
+            title={t("quiz.emptyPoolBackBtn")}
             variant="secondary"
             onPress={() => router.back()}
           />
@@ -307,7 +314,7 @@ export default function QuizScreen() {
       >
         <ScreenHeader
           title={meta.title}
-          subtitle={`Soru ${idx + 1} / ${questions.length}`}
+          subtitle={t("quiz.questionOf", { current: idx + 1, total: questions.length })}
           onBack={() => router.back()}
           right={
             <View
@@ -356,18 +363,6 @@ export default function QuizScreen() {
           </View>
         ) : null}
 
-        {/* Secondary ayah card for "similar" mode */}
-        {current.arabicPromptSecondary ? (
-          <View style={{ marginTop: 10, marginBottom: 14 }}>
-            <AyahCard
-              arabic={current.arabicPromptSecondary}
-              caption="İKİNCİ AYET"
-              fontScale={settings.fontScale}
-              testID="ayah-prompt-card-secondary"
-            />
-          </View>
-        ) : null}
-
         <View style={{ gap: 10, marginTop: 6 }}>
           {current.options.map((opt, i) => (
             <OptionButton
@@ -410,7 +405,7 @@ export default function QuizScreen() {
                   { color: selected === current.correctIndex ? colors.success : colors.error },
                 ]}
               >
-                {selected === current.correctIndex ? "Doğru!" : "Yanlış"}
+                {selected === current.correctIndex ? t("quiz.correct") : t("quiz.wrong")}
               </Text>
               {current.explanation ? (
                 <Text style={[styles.feedbackText, { color: colors.textSecondary }]}>
@@ -424,7 +419,7 @@ export default function QuizScreen() {
         <View style={{ height: 16 }} />
         <Button
           testID="next-question-btn"
-          title={idx + 1 >= questions.length ? "Bitir ve Sonucu Gör" : "Sonraki Soru"}
+          title={idx + 1 >= questions.length ? t("quiz.finishSeeResults") : t("quiz.nextQuestion")}
           fullWidth
           disabled={!revealed}
           icon={
