@@ -1,7 +1,6 @@
 // Offline validation: runs generator 50× per mode + 50× exam, verifies invariants.
 // Run with: cd /app/frontend && npx tsx scripts/validate-quiz.ts
 // We compile to JS first if tsx isn't available.
-/* eslint-disable no-console */
 import {
   generateQuestion,
   generateQuiz,

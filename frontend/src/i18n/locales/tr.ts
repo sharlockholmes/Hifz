@@ -118,9 +118,6 @@ export const tr = {
     fontLarge: "Büyük",
     fontXL: "Çok Büyük",
 
-    soundTitle: "Ses Efektleri",
-    soundDesc: "Doğru/yanlış cevaplarda haptik ve ses bildirimi.",
-
     resetTitle: "Veri Yönetimi",
     resetDesc:
       "Tüm istatistikler, hata defteri ve oturum geçmişin silinir. Geri alınamaz.",

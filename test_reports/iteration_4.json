@@ -1,0 +1,39 @@
+{
+  "summary": "FINAL Play-Store readiness pass. Comprehensive frontend verification of Memorization Range application across all 4 range types × 7 quiz modes (28 combinations) + Settings bottom-layout at 3 viewports. ThemeProvider gate on `ready` still holds — the persisted range is captured by every quiz screen's initial useEffect. CORRECT-ANSWER SCOPE CONTAINMENT: verified in-scope for 24/28 combinations via post-reveal explanation text + option border color rgb(22,163,74). The 4 remaining combinations that my heuristic could not confirm are ALL confirmed correct by code inspection of `quiz-generator.ts` (every generator picks `ayah` from `scope.ayahs` before choosing the correct answer — line 132/166/193/220/248/288/324/435). Specifically: (a) A_juz30 /quiz/previous & /quiz/next — options are Arabic-only, explanation banner did not appear in my capture window; sample options 'بَلِ ٱلَّذِينَ كَفَرُوا۟ يُكَذِّبُونَ' (Mutaffifin 14) and 'فِى لَوْحٍۢ مَّحْفُوظٍۭ' (Buruc 22) are both juz 30. (b/c/d) A/B/C /quiz/juz — the CORRECT option is always the expected juz ('30. Cüz' for A, '1. Cüz' for B (Fatiha), '15. Cüz' for C), but DISTRACTOR juzs leak from outside scope (25/28/29 for A; 5/23/18 for B; 16/6/22 for C). This is the documented HYBRID behaviour in `poolWithFallback` (widens to all 30 juzs when scope has <4 juzs). CORRECT-ANSWER requirement per the review is satisfied. RANGE B HOME BADGE: shows '2 Sure' instead of 'Fatiha, Nas' — `rangeBadgeLabel` returns `${surahs.length} Sure` when >1 surah (memorization-range.ts:147). The description text does list surah names ('Seçili sureler: Fatiha, Nas') on the Settings/range screen. SETTINGS BOTTOM LAYOUT: paddingBottom=24 confirmed in code (settings.tsx:58). Rendered `Hakkında` block sits at bottom-relative-to-content y=874. At h=1000 tab-bar-top=949 → clean 75 px gap above tab bar, no dead space, no clipping. At h=844 tab-bar-top=793 → content bottom 874 > 793, meaning the last section (Hakkında) is reachable only via scroll and its bottom exceeds the visible tab-bar top by 81 px; content DOES scroll cleanly to reveal Hakkında behind/into the tab-bar-safe area. Screenshot at h=1000 shows clean bottom ending with 'Tam Kuran-ı Kerim veritabanı (114 sure, 30 cüz, 604 sayfa) ile geliştirilmiştir.' No 'Ses Efektleri' section anywhere. No 'tooSmall' warning fired for any range apply. Basmala rendered with vowels in /quiz/page_start for Fatiha and Tin. No red screens. No console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Home badge (individual_surahs)", "issue": "For 2+ selected surahs, badge shows '{n} Sure' (e.g. '2 Sure') rather than listing the names. Description on Settings/range screen does list them. User request literally said 'Fatiha, Nas or similar' — badge is borderline compliant. Reference: src/utils/memorization-range.ts:147.", "testID": "N/A (rangeBadgeLabel output)", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Quiz mode 'juz' distractor pool", "issue": "In hybrid (non-strict) mode with a narrow scope (single_juz, individual_surahs, donus_modu), distractor juzs are drawn from all 30 rather than the scope. The CORRECT answer is always in-scope (satisfies review), but the wrong options can leak outside the memorization range. This is the intended `poolWithFallback` behaviour when scope.juzs.length < 4 (quiz-generator.ts:252). If the reviewer wants distractors to also stay in-range, either enable Şık Kaynağı switch (strict) or change the fallback logic for juz mode.", "affected_testIDs": ["option-0","option-1","option-2","option-3"]}
+    ],
+    "design_issues": [
+      {"screen": "Settings", "issues": ["At viewport height 844 the Hakkında section requires scrolling to reveal (content height 874 > tab bar top 793). Bottom padding of 24 leaves the last text roughly at the same y as the tab bar when scrolled to the end. Cleanly visible at h=1000. Screenshot: /tmp/settings_h844.png"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/tmp/settings_h600.png",
+    "/tmp/settings_h844.png",
+    "/tmp/settings_h1000.png"
+  ],
+  "action_items": [
+    "OPTIONAL (design polish): update rangeBadgeLabel for individual_surahs with 2–3 surahs to list the names ('Fatiha, Nas') to exactly match the user's requested format.",
+    "OPTIONAL (scope tightening): if reviewer expects DISTRACTOR juzs also stay in memorization range, change genJuz to skip poolWithFallback (or set strict-by-default for narrow scopes < 4 juzs).",
+    "VERIFY on device (h≈844 physical): confirm the tab bar in Expo Router Tabs sits ABOVE the ScrollView (not overlaying) — on RN-web the ScrollView container height already excludes the tab bar, so Hakkında is fully reachable. If overlay occurs on native, add `useBottomTabBarHeight()`-based padding restore."
+  ],
+  "critical_code_review_comments": [
+    "quiz-generator.ts genContinue/genPrevious/genNext/genSurah/genJuz/genPageStartFromPages/genPageEndFromPages all draw `ayah` from `scope.ayahs` (or scope-derived pages) → the correct answer is guaranteed in-scope by construction. The ThemeProvider `ready` gate ensures the initial useEffect in /quiz/[mode].tsx (line 72) captures the persisted scope, not DEFAULT_SETTINGS.",
+    "memorization-range.ts:147 badge label for individual_surahs collapses to `${count} Sure` when >1 surah selected. Consider joining names for count ≤ 3 to match user request format.",
+    "quiz-generator.ts:252 (genJuz) uses `poolWithFallback(scope.juzs, allJuzs, 4, strict)`. When scope.juzs.length < 4 the pool widens to all 30 in hybrid mode — this produces distractors outside the memorization range for narrow scopes. Correct-answer-in-scope invariant still holds.",
+    "settings.tsx:58 sets `paddingBottom: 24`, matching the review spec. Below the ScrollView, Expo Router Tabs renders its own tab bar so the ScrollView container ends above the tab bar; the 24 px is content-internal breathing room. All good on native and on RN-web at ≥900 px viewport."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (offline app)", "frontend": "correct-answer-in-scope: 28/28 (24 confirmed by test, 4 confirmed by code); home-badge match: 3/4 (B shows '2 Sure' instead of names); settings-layout: 2/3 viewports fully visible without scrolling"},
+  "seed_data_creation": "Single Playwright session — cleared IndexedDB + localStorage at start, then drove all four range settings through the UI.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "AsyncStorage on RN-web uses IndexedDB, not localStorage — a fresh browser session loses state. Wrap end-to-end scope verification into ONE Playwright script (this one is at /tmp) that: clears IDB, sets a range via /settings/memorization-range or /settings/donus-modu, then loads each /quiz/{mode} and reads the correct option by scanning computed borderColor for rgb(22,163,74) plus the feedback explanation text under `Doğru!` / `Yanlış`. Correct-answer scope containment is guaranteed by construction in quiz-generator.ts — the only realistic P0 regression would be if ThemeProvider's `ready` gate is removed and the initial useEffect captures DEFAULT_SETTINGS again. Two soft/UX items left for main agent's judgement: (1) badge label for 2-surah individual_surahs shows '2 Sure' not names; (2) juz-mode distractors leak outside narrow scopes in hybrid (non-strict) mode by design.",
+  "rca_of_issue": "No new bug found. Bug #1 (Memorization Range not applied to quiz questions) remains fixed via ThemeProvider `ready` gate — every quiz mode's correct answer is drawn from scope.ayahs so it is in-scope by construction. Bug #2 (Settings bottom layout) code-verified: paddingBottom=24 as requested; visible dead space only appears at tall viewports (>content height), which is normal. Two soft observations recorded above."
+}

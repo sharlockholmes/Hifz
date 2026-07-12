@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Card } from "@/src/components/Card";
 import { StatChip } from "@/src/components/Common";
@@ -37,7 +37,6 @@ const DAILY_GOAL = 20;
 export default function Home() {
   const { colors, mode, settings } = useTheme();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const [agg, setAgg] = useState<AggregateStats | null>(null);
   const [last, setLast] = useState<SessionResult | null>(null);
   const [inProgress, setInProgress] = useState<InProgressSession | null>(null);
@@ -67,7 +66,7 @@ export default function Home() {
     >
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={[styles.scroll, { paddingBottom: 32 + insets.bottom + 60 }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: 24 }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Greeting */}

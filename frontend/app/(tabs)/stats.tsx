@@ -1,7 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BarChart, BarData } from "@/src/components/BarChart";
 import { Card } from "@/src/components/Card";
@@ -23,7 +23,6 @@ type Range = "week" | "month" | "all";
 
 export default function StatsScreen() {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const [agg, setAgg] = useState<AggregateStats | null>(null);
   const [range, setRange] = useState<Range>("week");
 
@@ -78,7 +77,7 @@ export default function StatsScreen() {
       style={[styles.safe, { backgroundColor: colors.background }]}
       testID="stats-screen"
     >
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom + 60 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 24 }]} showsVerticalScrollIndicator={false}>
         <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("stats.eyebrow")}</Text>
         <Text style={[styles.title, { color: colors.textPrimary }]}>{t("stats.title")}</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{t("stats.subtitle")}</Text>

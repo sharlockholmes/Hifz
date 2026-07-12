@@ -15,9 +15,7 @@ export const QURAN_FONT = "AmiriQuran";
 export const QURAN_FONT_NASKH = "ScheherazadeNew";
 
 const FONT_ASSETS = {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   [QURAN_FONT]: require("../../assets/fonts/AmiriQuran-Regular.ttf"),
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   [QURAN_FONT_NASKH]: require("../../assets/fonts/ScheherazadeNew-Regular.ttf"),
 };
 

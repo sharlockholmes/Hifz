@@ -1,5 +1,4 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -23,7 +22,6 @@ type ThemeOption = AppSettings["themeMode"];
 export default function SettingsScreen() {
   const { colors, settings, updateSettings } = useTheme();
   const router = useRouter();
-  const tabBarHeight = useBottomTabBarHeight();
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetDone, setResetDone] = useState(false);
 
@@ -55,10 +53,9 @@ export default function SettingsScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          // Guarantee enough headroom above the tab bar on every viewport.
-          // On some web builds `useBottomTabBarHeight` returns 0 before
-          // the tabs measure themselves, so we clamp to 80 px.
-          { paddingBottom: Math.max(tabBarHeight, 60) + 16 },
+          // Tab bar sits BELOW the scene container (default Expo Router
+          // Tabs), so content padding only needs a small bottom buffer.
+          { paddingBottom: 24 },
         ]}
         showsVerticalScrollIndicator={false}
       >
