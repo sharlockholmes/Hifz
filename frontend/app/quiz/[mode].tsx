@@ -340,7 +340,7 @@ export default function QuizScreen() {
 
         {/* Primary ayah card (or page badge for page_start/page_end which have no source ayah) */}
         {current.arabicPrompt ? (
-          <View style={{ marginVertical: 14 }}>
+          <View key={`prompt-${current.id}`} style={{ marginVertical: 14 }}>
             <AyahCard
               arabic={current.arabicPrompt}
               caption={current.promptCaption}
@@ -350,6 +350,7 @@ export default function QuizScreen() {
           </View>
         ) : current.promptCaption ? (
           <View
+            key={`badge-${current.id}`}
             style={[
               styles.pageBadge,
               { backgroundColor: colors.surfaceSecondary, borderColor: colors.border },

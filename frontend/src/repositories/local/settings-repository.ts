@@ -18,17 +18,16 @@ const VALID_KINDS: MemorizationRangeKind[] = [
   "single_juz",
   "multiple_juz",
   "individual_surahs",
-  "donus_modu",
-];
-
-// Legacy kinds that no longer exist and should migrate to donus_modu.
-const LEGACY_ILE_GIT = new Set([
   "ile_git_1",
   "ile_git_2",
   "ile_git_3",
   "ile_git_5",
   "ile_git_10",
-]);
+];
+
+// Legacy alias: earlier builds used a single "donus_modu" kind. Map it to
+// the default 1 ile git variant so those users don't lose their range.
+const LEGACY_DONUS_MODU = "donus_modu";
 
 /**
  * Coerce a persisted range payload (which may come from an older schema)
@@ -40,10 +39,8 @@ function migrateRange(raw: unknown): MemorizationRange {
   let kind: MemorizationRangeKind = "all";
   if (r.kind && VALID_KINDS.includes(r.kind as MemorizationRangeKind)) {
     kind = r.kind as MemorizationRangeKind;
-  } else if (r.kind && LEGACY_ILE_GIT.has(r.kind)) {
-    // Users on old builds had one of the ile_git_N kinds — collapse them
-    // all into the new single "donus_modu" kind.
-    kind = "donus_modu";
+  } else if (r.kind === LEGACY_DONUS_MODU) {
+    kind = "ile_git_1";
   }
   return {
     ...DEFAULT_MEMORIZATION_RANGE,

@@ -29,6 +29,7 @@ import { t } from "@/src/i18n";
 import { MemorizationRange, MemorizationRangeKind } from "@/src/types";
 import {
   computeScope,
+  ileGitPageCount,
   isDonusModu,
 } from "@/src/utils/memorization-range";
 import { clearInProgress, loadInProgress } from "@/src/utils/progress";
@@ -49,11 +50,21 @@ const JUZ_KINDS: KindOption[] = [
   { kind: "individual_surahs", titleKey: "settings.memorizationRange.kindIndividualSurahs", descKey: "settings.memorizationRange.kindIndividualSurahsDesc", icon: "list" },
 ];
 
-// Human-readable label for the currently-selected Dönüş Modu state. Used
-// as the subtitle of the collapsed "Dönüş Modu" row.
-function donusModuLabel(kind: MemorizationRangeKind, cycle: number, juz: number): string | null {
-  if (!isDonusModu(kind)) return null;
-  return t("settings.memorizationRange.donusModuActiveDetail", { cycle, juz });
+// Human-readable label for the currently-selected Dönüş Modu state.
+// Shown as the subtitle on the collapsed "Dönüş Modu" row.
+function donusModuLabel(
+  kind: MemorizationRangeKind,
+  cycle: number,
+  juz: number,
+): string | null {
+  const n = ileGitPageCount(kind);
+  if (n === null) return null;
+  const levelLabel = t(`settings.memorizationRange.kindIleGit${n}` as never);
+  return t("settings.memorizationRange.donusModuActiveDetail", {
+    label: levelLabel,
+    cycle,
+    juz,
+  });
 }
 
 export default function MemorizationRangeScreen() {

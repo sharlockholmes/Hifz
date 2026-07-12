@@ -100,26 +100,25 @@ function ArabicTextImpl({
         style,
       ]}
     >
-      {segments.map((s, i) =>
-        s.small ? (
-          <Text
-            key={i}
-            allowFontScaling={false}
-            style={{
-              fontFamily: font.active.fontFamily,
-              fontSize: annotationSize,
-              // Reuse parent line height so annotation runs never grow the row.
-              lineHeight,
-              color,
-              includeFontPadding: false,
-            }}
-          >
-            {s.text}
-          </Text>
-        ) : (
-          s.text
-        ),
-      )}
+      {segments.map((s, i) => (
+        <Text
+          key={i}
+          allowFontScaling={false}
+          style={
+            s.small
+              ? {
+                  fontFamily: font.active.fontFamily,
+                  fontSize: annotationSize,
+                  lineHeight,
+                  color,
+                  includeFontPadding: false,
+                }
+              : undefined
+          }
+        >
+          {s.text}
+        </Text>
+      ))}
     </Text>
   );
 }

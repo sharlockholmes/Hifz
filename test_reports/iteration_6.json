@@ -1,0 +1,30 @@
+{
+  "summary": "BOTH bug fixes VERIFIED. Independent frontend regression run per protocol. TEST 1 (ile_git_1 + juz 1): 20 consecutive questions, every correct answer was a Bakara verse in 135-141 (last page of juz 1) — 20/20 in scope. TEST 2 (crash-freedom over 20 Qs across 3 back-to-back sessions using result-retry-btn): ZERO pageerror, ZERO console errors, ZERO 'Failed to execute removeChild' errors. TEST 3 all levels PASS: ile_git_2/juz1 → Bakara 130-138; ile_git_3/juz1 → Bakara 121-138; ile_git_5/juz1 → Bakara 106-139; ile_git_10/juz1 → Bakara 85-137. TEST 4 (ile_git_1 + juz 5): Nisa 141-147 ✓ (last page of juz 5). Home badge correctly showed 'Dönüş 1 · 1 ile git · 1. Cüz'. computeScope's ile_git_N cases now correctly restrict the pool to the LAST N pages of the active juz. ArabicText.tsx uniform <Text> wrapping fix holds — DOM reconciliation across 45+ prompt swaps produced no removeChild crash. No deprecated-package or SafeAreaView issues detected.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "None — both alleged regressions are fixed. Main agent may close."
+  ],
+  "critical_code_review_comments": [
+    "memorization-range.ts: ileGitPageCount / isDonusModu / lastPagesOfJuz and the ile_git_1..10 switch cases in computeScope are all present and correct.",
+    "types/index.ts: MemorizationRangeKind union restored to include ile_git_1|2|3|5|10.",
+    "ArabicText.tsx: all inner segments now wrapped uniformly in <Text>; no mixed bare-string children — reconciliation is safe on prompt swaps.",
+    "quiz/[mode].tsx: defensive `key={prompt-${current.id}}` on the AyahCard wrapper forces remount when the ayah changes — belt-and-suspenders against any future DOM diff regressions."
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "N/A (offline app, no backend calls in this flow)",
+    "frontend": "in-scope questions: 40/40 across 6 scope configurations (ile_git_{1,2,3,5,10}/juz1 + ile_git_1/juz5); crash-freedom: 20/20 consecutive questions in Test 2 with 0 pageerror / 0 removeChild / 0 unhandled TypeError"
+  },
+  "seed_data_creation": "None — offline app. Test cleared localStorage + IndexedDB before each scenario and drove Dönüş Modu screen via UI.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Playwright test lives inline in iteration_6's browser_automation call. testIDs used: donus-modu-screen, ilegit-option-ile_git_{1,2,3,5,10}, juz-cell-1-{1,5}, donus-modu-apply-btn, quiz-screen, quiz-result-screen, option-0, next-question-btn, result-retry-btn. Correct-answer identity extracted from the reveal-feedback explanation which follows the pattern '${surahName} Suresi, ${ayahNumber}. ayet' (surah mode). Note the reveal container's leading 'Yanlış'/'Doğru!' label concatenates into the same DOM text node — a simple regex over 'X Suresi, N. ayet' suffices to extract identity even for wrong answers (the explanation always references the CORRECT ayah, not the picked option).",
+  "rca_of_issue": "BUG 1 root cause was that the ile_git_N kinds had been removed from the MemorizationRangeKind union and from the computeScope switch, so any persisted ile_git_* range silently fell through the default branch to allQuranScope(). The restore-and-implement fix in types/index.ts + memorization-range.ts + settings-repository.ts is verified working. BUG 2 root cause was ArabicText.tsx rendering mixed children (a mix of <Text> nodes for annotation runs and bare strings for normal runs), which triggered a React DOM reconciliation crash 'Failed to execute removeChild on Node' when the ayah prompt changed between questions. Wrapping ALL segments uniformly in <Text> gives the reconciler a homogeneous child list and eliminates the crash. Both fixes are minimal and correct."
+}

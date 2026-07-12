@@ -63,7 +63,11 @@ export type MemorizationRangeKind =
   | "single_juz" // Tek Cüz
   | "multiple_juz" // Çoklu Cüz (aralık)
   | "individual_surahs" // Belirli Sureler
-  | "donus_modu"; // Dönüş Modu — quiz scopes to the current cycle's active juz
+  | "ile_git_1" // 1 ile git — aktif cüzün son 1 sayfası
+  | "ile_git_2" // 2 ile git — aktif cüzün son 2 sayfası
+  | "ile_git_3" // 3 ile git — aktif cüzün son 3 sayfası
+  | "ile_git_5" // 5 ile git — aktif cüzün son 5 sayfası
+  | "ile_git_10"; // 10 ile git — aktif cüzün son 10 sayfası
 
 export interface MemorizationRange {
   kind: MemorizationRangeKind;

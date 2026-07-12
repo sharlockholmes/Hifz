@@ -147,15 +147,16 @@ export const tr = {
       juzHeader: "Cüz Bazlı",
       ileGitHeader: "Dönüş Modu",
       ileGitFooter:
-        "20 Dönüş × 30 Cüz üzerinden ilerlemeni organize et. Kararı sen verirsin — uygulama otomatik ilerlemez.",
+        "Klasik hafızlık usulü. Yöntemi ve çalıştığın cüzü seç; quiz o cüzün son sayfalarından üretilir.",
       donusModuTitle: "Dönüş Modu",
       donusModuSubtitle:
-        "Aktif dönüşünü ve çalıştığın cüzü seç, sonra Uygula'ya bas.",
+        "Bir yöntem seç ve gridden çalıştığın cüzü işaretle, sonra Uygula'ya bas.",
       donusModuRowTitle: "Dönüş Modu",
       donusModuNotSelected: "Henüz seçilmedi",
-      donusModuActiveDetail: "Aktif: Dönüş {{cycle}} · {{juz}}. Cüz",
+      donusModuActiveDetail:
+        "Aktif: {{label}} · Dönüş {{cycle}} · {{juz}}. Cüz",
 
-      // Kinds (still shown in the Ezber Aralığı hub screen)
+      // Kinds (Ezber Aralığı hub) + İle Git level titles/descs
       kindAll: "Tüm Kuran",
       kindAllDesc: "Tüm Kuran-ı Kerim",
       kindSingleJuz: "Tek Cüz",
@@ -164,10 +165,24 @@ export const tr = {
       kindMultipleJuzDesc: "Örn. 5–8. cüz arası",
       kindIndividualSurahs: "Belirli Sureler",
       kindIndividualSurahsDesc: "İstediğin sureleri seç",
+      kindIleGit1: "1 ile git",
+      kindIleGit1Desc: "Aktif cüzün son 1 sayfası",
+      kindIleGit2: "2 ile git",
+      kindIleGit2Desc: "Aktif cüzün son 2 sayfası",
+      kindIleGit3: "3 ile git",
+      kindIleGit3Desc: "Aktif cüzün son 3 sayfası",
+      kindIleGit5: "5 ile git",
+      kindIleGit5Desc: "Aktif cüzün son 5 sayfası",
+      kindIleGit10: "10 ile git",
+      kindIleGit10Desc: "Aktif cüzün son 10 sayfası",
 
-      // Hint shown under the Dönüş Modu grid
+      // Dönüş Modu screen sections
+      donusModuLevelSectionTitle: "Dönüş Yöntemi",
+      donusModuGridSectionTitle: "Çalıştığın Cüz",
       donusModuTapHint:
         "Bir cüze dokun: aktif cüz olur ve tamamlandı olarak işaretlenir. Tekrar dokun, işareti kaldırır.",
+      donusModuActiveJuzHint:
+        "Aktif Cüz: {{juz}}. Cüz — bu cüzün son {{n}} sayfası quizde kullanılır.",
 
       // Kind-specific labels
       singleJuzLabel: "Cüz seç",

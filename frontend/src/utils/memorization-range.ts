@@ -15,6 +15,7 @@
 import {
   Ayah,
   AYAHS_BY_JUZ,
+  AYAHS_BY_PAGE,
   isBasmala,
   NON_BASMALA_AYAHS,
   SURAHS,
@@ -74,9 +75,46 @@ function ayahsInSurahs(surahs: number[]): Ayah[] {
   return NON_BASMALA_AYAHS.filter((a) => set.has(a.surahNumber));
 }
 
-/** Returns true when the range is Dönüş Modu (uses revision cycle cursor). */
+/** Returns the numeric page count for an ile_git kind. */
+export function ileGitPageCount(kind: MemorizationRangeKind): number | null {
+  switch (kind) {
+    case "ile_git_1":
+      return 1;
+    case "ile_git_2":
+      return 2;
+    case "ile_git_3":
+      return 3;
+    case "ile_git_5":
+      return 5;
+    case "ile_git_10":
+      return 10;
+    default:
+      return null;
+  }
+}
+
+/** Returns true when the range is one of the Dönüş Modu / İle Git variants. */
 export function isDonusModu(kind: MemorizationRangeKind): boolean {
-  return kind === "donus_modu";
+  return ileGitPageCount(kind) !== null;
+}
+
+/** Returns the last N pages (as sorted absolute page numbers) of a juz. */
+function lastPagesOfJuz(juz: number, n: number): number[] {
+  const list = AYAHS_BY_JUZ.get(juz) || [];
+  const pages = Array.from(new Set(list.map((a) => a.page))).sort((a, b) => a - b);
+  return pages.slice(-Math.max(1, n));
+}
+
+/** Collect all ayahs (non-basmala) that live on the given absolute pages. */
+function ayahsInPages(pages: number[]): Ayah[] {
+  const out: Ayah[] = [];
+  for (const p of pages) {
+    const list = AYAHS_BY_PAGE.get(p) || [];
+    for (const a of list) {
+      if (!isBasmala(a.arabic)) out.push(a);
+    }
+  }
+  return out;
 }
 
 function buildScope(
@@ -152,15 +190,23 @@ export function computeScope(
       return buildScope(ayahs, label, desc, false);
     }
 
-    case "donus_modu": {
-      // Whole active juz of the current revision cycle.
+    case "ile_git_1":
+    case "ile_git_2":
+    case "ile_git_3":
+    case "ile_git_5":
+    case "ile_git_10": {
+      const n = ileGitPageCount(range.kind)!;
       const juz = clampJuz(rev.activeJuz);
-      const ayahs = ayahsInJuzRange(juz, juz);
+      const pages = lastPagesOfJuz(juz, n);
+      const ayahs = ayahsInPages(pages);
       if (ayahs.length === 0) return allQuranScope();
+      const first = pages[0];
+      const last = pages[pages.length - 1];
+      const pageRangeLabel = first === last ? `${first}` : `${first}–${last}`;
       return buildScope(
         ayahs,
-        `Dönüş ${rev.activeCycle} · ${juz}. Cüz`,
-        `Dönüş Modu — Dönüş ${rev.activeCycle} · ${juz}. Cüz`,
+        `Dönüş ${rev.activeCycle} · ${n} ile git · ${juz}. Cüz`,
+        `${n} ile git — Dönüş ${rev.activeCycle}, ${juz}. Cüzün son ${n} sayfası (${pageRangeLabel})`,
         false,
       );
     }
