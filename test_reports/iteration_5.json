@@ -1,0 +1,26 @@
+{
+  "summary": "Exhaustive frontend regression test per main agent's protocol. Both alleged regressions NOT reproducible. (1) Memorization Range IS applied to questions: with Dönüş Modu active-juz=5, all 5 consecutive questions across ALL 7 quiz modes (surah/continue/previous/next/juz/page_start/page_end) had their correct answer in juz 5 — 35/35 correct answers verified in-scope (Nisa or 5. Cüz or 5. Cüzün X. Sayfası). (2) NO crash after Q1 or any subsequent question: quiz-screen stayed visible through all 5 questions per mode × 7 modes = 35 Q→Next transitions. Full 10-Q completion of /quiz/surah triggered result screen with 'Sonuç' title, retry & home buttons visible, no crash. Fresh /quiz/surah after completion still produced Nisa as Q1 correct answer (avoid-keys dedup does NOT push generator to allQuranScope fallback). Individual_surahs regression check (Fatiha + İhlas): Q1 correct=Fatiha, Q2 correct=İhlas — both strictly in scope. Home badge correctly shows 'Ezber Aralığı: Dönüş 1 · 5. Cüz'. No pageerror, no red screen. Only console noise was two 'GO_BACK not handled by any navigator' dev warnings (unrelated to the reported bugs — Expo Router navigation on web, benign). Main agent's fix (ThemeProvider `ready` gate → quiz mount effect captures persisted scope, not DEFAULT_SETTINGS) is confirmed working.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "None — reported regression cannot be reproduced. Main agent may close the ticket."
+  ],
+  "critical_code_review_comments": [
+    "ThemeContext.tsx:57-60 correctly gates children on `ready` — quiz [mode].tsx mount effect (line 72) reads the persisted memorizationRange/revisionCycle, not DEFAULT_SETTINGS.",
+    "quiz-generator.ts: every mode-generator picks `ayah` from `scope.ayahs` before deriving the correct answer — correct-answer in-scope invariant is guaranteed by construction.",
+    "generateQuiz avoid-keys logic (quiz-generator.ts:615-627) enforces max attempts=count*20 and skips avoid set only while attempts < maxAttempts-count, then does a final pass ignoring avoid — this cannot leak to allQuranScope because the scope argument is fixed for the whole generator run."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (offline app)", "frontend": "correct-answer-in-scope 37/37 across 7 modes + fresh + individual_surahs; result-screen render 1/1; no crashes 0 in 35 Q→Next transitions; home badge 1/1"},
+  "seed_data_creation": "Single Playwright session — cleared localStorage + IndexedDB, then drove Dönüş Modu (juz 5) and individual_surahs (Fatiha+İhlas) via UI.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The exhaustive verification test lives inline in this iteration's browser_automation call. Key testIDs used: juz-cell-1-5, donus-modu-apply-btn, range-kind-individual_surahs, open-surah-picker, surah-search, surah-item-{1,112}, surah-done, range-apply-btn, option-0..3, next-question-btn, quiz-screen, quiz-result-screen, result-retry-btn, result-home-btn. Correct option detected via computed borderColor rgb(22,163,74) plus explanation text under 'Doğru!'/'Yanlış'. If this regression is reported again, first check whether the reporter's session had stale IndexedDB (RN-web AsyncStorage) — a browser without the ThemeProvider `ready` gate applied WOULD have shown the bug on first mount before persistence loaded.",
+  "rca_of_issue": "No bug present. Both alleged regressions (Memorization Range not applied + crash after Q1) are NOT reproducible in the running app. The prior ThemeProvider `ready` gate fix is holding correctly. Suspected origin of the user's report: (a) the user tested against a stale build that predates the `ready` gate, or (b) they tested in a browser session where AsyncStorage/IndexedDB had partially-written state from an earlier code version. Recommend closing without further changes."
+}
