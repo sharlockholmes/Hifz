@@ -6,9 +6,20 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/src/context/ThemeContext";
 import { t } from "@/src/i18n";
 
+// ── Bottom-tab dimensions ───────────────────────────────────────────
+// The tab bar must fit BOTH the icon (~24 px) AND the label (font 11 with
+// a 15 px line-height) plus breathing room for descenders (ğ, y, ş).
+// Empirically the interior needs ≥ 54 px on top of the device's bottom
+// safe area. On web / gesture-less Android devices `insets.bottom` is 0,
+// so we clamp with a minimum bottom padding to avoid label clipping.
+const TABBAR_INTERIOR_HEIGHT = 64;
+const TABBAR_MIN_BOTTOM_PAD = 10;
+
 export default function TabsLayout() {
   const { colors, mode } = useTheme();
   const insets = useSafeAreaInsets();
+
+  const bottomPad = Math.max(insets.bottom, TABBAR_MIN_BOTTOM_PAD);
 
   return (
     <Tabs
@@ -18,14 +29,26 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarShowLabel: true,
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "600", marginTop: 2 },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: "600",
+          lineHeight: 15,
+          marginTop: 2,
+          // Reserve room for descenders so ğ / y in "Ana Sayfa" / "Ayarlar"
+          // are never clipped.
+          paddingBottom: Platform.OS === "android" ? 2 : 0,
+          includeFontPadding: false,
+        },
+        tabBarIconStyle: {
+          marginTop: Platform.OS === "android" ? 2 : 0,
+        },
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          height: 60 + insets.bottom,
-          paddingBottom: insets.bottom + (Platform.OS === "android" ? 6 : 4),
-          paddingTop: 8,
+          height: TABBAR_INTERIOR_HEIGHT + bottomPad,
+          paddingBottom: bottomPad,
+          paddingTop: 6,
         },
         tabBarBackground: () => (
           <View
