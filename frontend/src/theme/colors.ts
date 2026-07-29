@@ -40,22 +40,31 @@ export const lightColors: ThemeColors = {
 };
 
 export const darkColors: ThemeColors = {
-  background: "#09140D",
-  surface: "#122117",
-  surfaceSecondary: "#1A2E21",
-  primary: "#22C55E",
-  primaryHover: "#16A34A",
-  secondary: "#D4AF37",
-  secondaryHover: "#FCD34D",
-  accent: "#FBBF24",
-  textPrimary: "#F4F7F5",
-  textSecondary: "#A3B3A8",
-  textOnPrimary: "#0A1A0F",
-  border: "#243B2A",
+  // ─── Premium calm Islamic dark palette ────────────────────────────
+  // Design goals (per user request):
+  //   • No pure black — soft dark-green greys instead
+  //   • Three distinct elevation levels for clean card separation
+  //     (background → surface → surfaceSecondary each ~1 step lighter)
+  //   • WCAG-comfortable text contrast without harsh pure white
+  //   • Warm secondary gold that reads well on dark green
+  //   • Colors preserve the light-theme Islamic-green + gold design
+  //     language so users don't feel like a different app.
+  background: "#101815", // charcoal green, ≈ #101 shade
+  surface: "#18221E", // cards
+  surfaceSecondary: "#212D28", // elevated / secondary cards
+  primary: "#3AB369", // vibrant Islamic green tuned for dark bg
+  primaryHover: "#2E9557",
+  secondary: "#E2C266", // warm gold, softer than #D4AF37
+  secondaryHover: "#EED07A",
+  accent: "#F4C36B",
+  textPrimary: "#EAF0EC", // soft off-white — reduces eye fatigue vs pure #fff
+  textSecondary: "#9DB0A4", // muted green-grey
+  textOnPrimary: "#0B140F",
+  border: "#2C3B34", // subtle card delineation
   success: "#4ADE80",
-  error: "#EF4444",
-  overlay: "rgba(0,0,0,0.6)",
-  shadow: "rgba(0,0,0,0.4)",
+  error: "#F87171",
+  overlay: "rgba(4,10,7,0.65)",
+  shadow: "rgba(0,0,0,0.55)",
 };
 
 export const palettes: Record<ThemeMode, ThemeColors> = {

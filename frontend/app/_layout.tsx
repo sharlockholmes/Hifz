@@ -17,6 +17,8 @@ import { ArabicFontProvider } from "@/src/context/ArabicFontContext";
 import { ThemeProvider, useTheme } from "@/src/context/ThemeContext";
 import { useIconFonts } from "@/src/hooks/use-icon-fonts";
 import { useQuranFont } from "@/src/hooks/use-quran-font";
+import { adManager } from "@/src/ads/AdManager";
+import { hydratePremium } from "@/src/premium";
 
 // Keep the native splash visible from cold start until icon fonts register.
 // Required because @expo/vector-icons' componentDidMount fallback fires
@@ -92,6 +94,21 @@ export default function RootLayout() {
       SplashScreen.hideAsync();
     }
   }, [loaded, error]);
+
+  // Boot premium + ads infrastructure once at cold start.
+  // Both are no-ops today (feature flags OFF) but wiring them here means
+  // no further code changes are needed when the flags flip.
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      await hydratePremium();
+      if (!mounted) return;
+      await adManager.bootstrap();
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   if (!loaded && !error) return null;
 
