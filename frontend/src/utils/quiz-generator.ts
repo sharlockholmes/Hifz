@@ -26,6 +26,49 @@ export interface GenerateOptions {
   strict?: boolean;
 }
 
+// ---------------------------------------------------------------------
+// Module-level precomputed indexes — computed ONCE, reused across every
+// question. This is the single biggest perf win: previously we were
+// mapping over 6,236 ayahs on every distractor pick.
+// ---------------------------------------------------------------------
+
+/** Cache: absolute page numbers per juz, sorted ascending. */
+const PAGES_BY_JUZ = new Map<number, number[]>();
+for (const [juz, list] of AYAHS_BY_JUZ.entries()) {
+  PAGES_BY_JUZ.set(
+    juz,
+    Array.from(new Set(list.map((a) => a.page))).sort((a, b) => a - b),
+  );
+}
+function pagesOfJuz(juz: number): number[] {
+  return PAGES_BY_JUZ.get(juz) || [];
+}
+
+/** Cache: precomputed "second half" tail text per ayah. */
+const AYAH_TAIL_BY_ID = new Map<string, string>();
+for (const a of NON_BASMALA_AYAHS) {
+  const parts = a.arabic.split(" ");
+  AYAH_TAIL_BY_ID.set(
+    a.id,
+    parts.slice(Math.max(1, Math.floor(parts.length / 2))).join(" "),
+  );
+}
+function tailOf(a: Ayah): string {
+  const cached = AYAH_TAIL_BY_ID.get(a.id);
+  if (cached !== undefined) return cached;
+  const parts = a.arabic.split(" ");
+  return parts.slice(Math.max(1, Math.floor(parts.length / 2))).join(" ");
+}
+
+/** Cache: all non-basmala tails as a flat array (built lazily). */
+let _ALL_TAILS: string[] | null = null;
+function allTails(): string[] {
+  if (_ALL_TAILS === null) {
+    _ALL_TAILS = NON_BASMALA_AYAHS.map((a) => tailOf(a));
+  }
+  return _ALL_TAILS;
+}
+
 function rand<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
@@ -39,10 +82,39 @@ function shuffle<T>(arr: T[]): T[] {
   return c;
 }
 
-function pickDistractors<T>(pool: T[], correct: T, count: number, eq?: (a: T, b: T) => boolean): T[] {
+function pickDistractors<T>(
+  pool: T[],
+  correct: T,
+  count: number,
+  eq?: (a: T, b: T) => boolean,
+  key?: (v: T) => string | number,
+): T[] {
   const isEq = eq ?? ((a, b) => a === b);
   const filtered = pool.filter((p) => !isEq(p, correct));
-  return shuffle(filtered).slice(0, count);
+  // Dedupe pool items among themselves so a repeated ayah refrain
+  // (e.g. Mursalat "وَيْلٌ يَوْمَئِذٍ لِّلْمُكَذِّبِينَ" appearing 10×) can't
+  // create visually identical option strings.
+  let unique: T[];
+  if (key) {
+    // O(n) dedup via a Map keyed by an explicit id/text function.
+    const seen = new Map<string | number, T>();
+    for (const item of filtered) {
+      const k = key(item);
+      if (!seen.has(k)) seen.set(k, item);
+    }
+    unique = Array.from(seen.values());
+  } else if (!eq) {
+    // Default equality — Set gives O(n) dedup for primitives/refs.
+    unique = Array.from(new Set(filtered));
+  } else {
+    // Custom equality without a key extractor — O(n²) fallback. Only
+    // safe on small pools.
+    unique = [];
+    for (const item of filtered) {
+      if (!unique.some((u) => isEq(u, item))) unique.push(item);
+    }
+  }
+  return shuffle(unique).slice(0, count);
 }
 
 function buildOptions<T>(correct: T, distractors: T[], toStr: (v: T) => string): { options: string[]; correctIndex: number } {
@@ -137,14 +209,8 @@ function genContinue(scope: AyahScope, difficulty: Difficulty, strict: boolean):
 
   const scopeTails = scope.ayahs
     .filter((x) => x.id !== ayah.id)
-    .map((x) => {
-      const parts = x.arabic.split(" ");
-      return parts.slice(Math.max(1, Math.floor(parts.length / 2))).join(" ");
-    });
-  const globalTails = NON_BASMALA_AYAHS.filter((x) => x.id !== ayah.id).map((x) => {
-    const parts = x.arabic.split(" ");
-    return parts.slice(Math.max(1, Math.floor(parts.length / 2))).join(" ");
-  });
+    .map((x) => tailOf(x));
+  const globalTails = strict ? [] : allTails();
   const pool = poolWithFallback(scopeTails, globalTails, 4, strict);
   const distractors = pickDistractors(pool, hidden, 3);
   const { options, correctIndex } = buildOptions(hidden, distractors, (v) => v);
@@ -170,10 +236,17 @@ function genPrevious(scope: AyahScope, difficulty: Difficulty, strict: boolean):
   if (candidates.length === 0) return null;
   const ayah = rand(candidates);
   const previous = findAyah(`${ayah.surahNumber}:${ayah.ayahNumber - 1}`)!;
-  const scopePool = scope.ayahs.filter((x) => x.id !== previous.id);
-  const globalPool = NON_BASMALA_AYAHS.filter((x) => x.id !== previous.id);
+  // Filter out ayahs whose Arabic text is identical to the correct answer
+  // (e.g. Mursalat's repeated "وَيْلٌۭ يَوْمَئِذٍۢ لِّلْمُكَذِّبِينَ") so the
+  // rendered options are always visually distinct.
+  const scopePool = scope.ayahs.filter(
+    (x) => x.id !== previous.id && x.arabic !== previous.arabic,
+  );
+  const globalPool = NON_BASMALA_AYAHS.filter(
+    (x) => x.id !== previous.id && x.arabic !== previous.arabic,
+  );
   const pool = poolWithFallback(scopePool, globalPool, 4, strict);
-  const distractors = pickDistractors(pool, previous, 3, (a, b) => a.id === b.id);
+  const distractors = pickDistractors(pool, previous, 3, (a, b) => a.arabic === b.arabic, (v) => v.arabic);
   const { options, correctIndex } = buildOptions(previous, distractors, (v) => v.arabic);
   return {
     id: uid(),
@@ -197,10 +270,14 @@ function genNext(scope: AyahScope, difficulty: Difficulty, strict: boolean): Que
   if (candidates.length === 0) return null;
   const ayah = rand(candidates);
   const next = findAyah(`${ayah.surahNumber}:${ayah.ayahNumber + 1}`)!;
-  const scopePool = scope.ayahs.filter((x) => x.id !== next.id);
-  const globalPool = NON_BASMALA_AYAHS.filter((x) => x.id !== next.id);
+  const scopePool = scope.ayahs.filter(
+    (x) => x.id !== next.id && x.arabic !== next.arabic,
+  );
+  const globalPool = NON_BASMALA_AYAHS.filter(
+    (x) => x.id !== next.id && x.arabic !== next.arabic,
+  );
   const pool = poolWithFallback(scopePool, globalPool, 4, strict);
-  const distractors = pickDistractors(pool, next, 3, (a, b) => a.id === b.id);
+  const distractors = pickDistractors(pool, next, 3, (a, b) => a.arabic === b.arabic, (v) => v.arabic);
   const { options, correctIndex } = buildOptions(next, distractors, (v) => v.arabic);
   return {
     id: uid(),
@@ -266,9 +343,30 @@ function genJuz(scope: AyahScope, difficulty: Difficulty, strict: boolean): Ques
   };
 }
 
+// ---------- Dönüş Modu label helpers ----------
+// The Turkish hifz workflow labels the last N pages of a juz with a
+// countdown from the end: the very last page is "Son 1. Sayfa", the one
+// before it is "Son 2. Sayfa", and so on. This is completely different
+// from the generic "X. Cüzün Y. Sayfası" label used everywhere else.
+function sonPageLabel(page: number, juz: number): string {
+  const juzPages = pagesOfJuz(juz);
+  const idx = juzPages.indexOf(page);
+  if (idx < 0) return `${juz}. Cüz`;
+  const sonIndex = juzPages.length - idx;
+  return `${juz}. Cüz - Son ${sonIndex}. Sayfa`;
+}
+
 // ---------- page_start ----------
 function genPageStart(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
   if (AYAHS_BY_PAGE.size < 4) return null;
+
+  // Dönüş Modu: use the "Son N. Sayfa" label format on options and, for
+  // juz 30, switch to a surah-based question.
+  if (scope.donusModuActiveJuz !== undefined) {
+    const juz = scope.donusModuActiveJuz;
+    if (juz === 30) return genPageStartJuz30DonusModu(scope, difficulty);
+    return genPageStartDonusModu(scope, juz, difficulty);
+  }
 
   // When scope is All-Quran, keep original juz-random behaviour so the
   // Juz 30 surah-based branch still surfaces sometimes.
@@ -278,10 +376,103 @@ function genPageStart(scope: AyahScope, difficulty: Difficulty, strict: boolean)
     return genPageStartJuzPages(juz, difficulty);
   }
 
-  // Scoped mode: always treat as page-based, regardless of juz. This is
-  // what a hifz student wants — "which page starts with this ayah in my
-  // last 5 pages?" — never "which surah?".
+  // Other scoped modes (single_juz / multiple_juz / individual_surahs)
+  // still use the generic page-based path.
   return genPageStartFromPages(scope, difficulty);
+}
+
+/**
+ * Dönüş Modu page-start:
+ *   • Prompt: the FIRST ayah of ONE OF the scope pages (the "seçilen"
+ *     page from the last N pages of the active juz).
+ *   • Options: 4 page references in "1. Cüz - Son X. Sayfa" format.
+ *   • Distractors: for a 1-page scope we borrow from the rest of the
+ *     active juz so the four options are always distinct.
+ */
+function genPageStartDonusModu(
+  scope: AyahScope,
+  juz: number,
+  difficulty: Difficulty,
+): Question | null {
+  const scopePages = scope.pages.filter((p) => pagesOfJuz(juz).includes(p));
+  if (scopePages.length === 0) return null;
+
+  const page = rand(scopePages);
+  const correctAyah = firstAyahOfPage(page);
+  if (!correctAyah) return null;
+  const correctLabel = sonPageLabel(page, juz);
+
+  // Distractors: the other pages of the active juz (not in the scope's
+  // correct page). Fall back to all pages if the juz doesn't have enough.
+  const juzPages = pagesOfJuz(juz).filter((p) => p !== page);
+  const wrongPages = pickDistractors(juzPages, page, 3);
+  const distractorLabels = wrongPages.map((p) => sonPageLabel(p, juz));
+
+  const all = shuffle([correctLabel, ...distractorLabels]);
+  const correctIndex = all.indexOf(correctLabel);
+  return {
+    id: uid(),
+    mode: "page_start",
+    ayahId: correctAyah.id,
+    prompt: "Bu ayet hangi sayfanın başındadır?",
+    arabicPrompt: truncateAyahWords(correctAyah.arabic, 7),
+    promptCaption: "SAYFA BAŞI AYETİ",
+    options: all,
+    correctIndex,
+    explanation: `${correctLabel} — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
+    difficulty,
+  };
+}
+
+/**
+ * Dönüş Modu, Juz 30 (Amma Cüzü) page-start:
+ *   • Juz 30 is mostly short surahs — hifz students think of it in terms
+ *     of surah names, not page numbers.
+ *   • We restrict candidate surahs to those whose FIRST ayah lives on a
+ *     page inside the scope.
+ *   • Options are the four surah names.
+ */
+function genPageStartJuz30DonusModu(
+  scope: AyahScope,
+  difficulty: Difficulty,
+): Question | null {
+  const scopePageSet = new Set(scope.pages);
+  const scopedSurahs = JUZ30_SURAH_STARTS.filter((n) => {
+    const first = firstAyahOfSurah(n);
+    return first && scopePageSet.has(first.page);
+  });
+  if (scopedSurahs.length === 0) return null;
+
+  const correctSurah = rand(scopedSurahs);
+  const correctAyah = firstAyahOfSurah(correctSurah)!;
+
+  // Distractor surahs: prefer other in-scope surahs; fall back to all
+  // juz 30 surahs so we can always fill four options (they're still all
+  // recognizable amma-cüzü surahs).
+  let distractorPool = scopedSurahs.filter((n) => n !== correctSurah);
+  if (distractorPool.length < 3) {
+    for (const n of JUZ30_SURAH_STARTS) {
+      if (n !== correctSurah && !distractorPool.includes(n)) distractorPool.push(n);
+    }
+  }
+  const distractorSurahs = pickDistractors(distractorPool, correctSurah, 3);
+  const { options, correctIndex } = buildOptions(
+    correctSurah,
+    distractorSurahs,
+    (n) => `${surahName(n)} Suresi`,
+  );
+  return {
+    id: uid(),
+    mode: "page_start",
+    ayahId: correctAyah.id,
+    prompt: "Bu ayet hangi surenin başıdır?",
+    arabicPrompt: truncateAyahWords(correctAyah.arabic, 7),
+    promptCaption: "SURE BAŞI AYETİ",
+    options,
+    correctIndex,
+    explanation: `${surahName(correctSurah)} Suresi'nin ilk ayeti`,
+    difficulty,
+  };
 }
 
 function genPageStartFromPages(scope: AyahScope, difficulty: Difficulty): Question | null {
@@ -416,6 +607,12 @@ function genPageStartJuzPages(juz: number, difficulty: Difficulty): Question | n
 function genPageEnd(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
   if (AYAHS_BY_PAGE.size < 4) return null;
 
+  if (scope.donusModuActiveJuz !== undefined) {
+    const juz = scope.donusModuActiveJuz;
+    if (juz === 30) return genPageEndJuz30DonusModu(scope, difficulty);
+    return genPageEndDonusModu(scope, juz, difficulty);
+  }
+
   if (scope.isAll) {
     const juz = rand(scope.juzs);
     if (juz === 30) return genPageEndJuz30Surahs(difficulty);
@@ -423,6 +620,88 @@ function genPageEnd(scope: AyahScope, difficulty: Difficulty, strict: boolean): 
   }
 
   return genPageEndFromPages(scope, difficulty);
+}
+
+/**
+ * Dönüş Modu page-end:
+ *   • Prompt: the LAST ayah of ONE OF the scope pages.
+ *   • Options: 4 page references in "1. Cüz - Son X. Sayfa" format.
+ */
+function genPageEndDonusModu(
+  scope: AyahScope,
+  juz: number,
+  difficulty: Difficulty,
+): Question | null {
+  const scopePages = scope.pages.filter((p) => pagesOfJuz(juz).includes(p));
+  if (scopePages.length === 0) return null;
+
+  const page = rand(scopePages);
+  const correctAyah = lastAyahOfPage(page);
+  if (!correctAyah) return null;
+  const correctLabel = sonPageLabel(page, juz);
+
+  const juzPages = pagesOfJuz(juz).filter((p) => p !== page);
+  const wrongPages = pickDistractors(juzPages, page, 3);
+  const distractorLabels = wrongPages.map((p) => sonPageLabel(p, juz));
+
+  const all = shuffle([correctLabel, ...distractorLabels]);
+  const correctIndex = all.indexOf(correctLabel);
+  return {
+    id: uid(),
+    mode: "page_end",
+    ayahId: correctAyah.id,
+    prompt: "Bu ayet hangi sayfanın sonundadır?",
+    arabicPrompt: truncateAyahWords(correctAyah.arabic, 7),
+    promptCaption: "SAYFA SONU AYETİ",
+    options: all,
+    correctIndex,
+    explanation: `${correctLabel} — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
+    difficulty,
+  };
+}
+
+/**
+ * Dönüş Modu, Juz 30 page-end — surah-based like page_start.
+ * Restricts to surahs whose LAST ayah lives on a page inside scope.
+ */
+function genPageEndJuz30DonusModu(
+  scope: AyahScope,
+  difficulty: Difficulty,
+): Question | null {
+  const scopePageSet = new Set(scope.pages);
+  const scopedSurahs = JUZ30_SURAH_ENDS.filter((n) => {
+    const last = lastAyahOfSurah(n);
+    return last && scopePageSet.has(last.page);
+  });
+  if (scopedSurahs.length === 0) return null;
+
+  const correctSurah = rand(scopedSurahs);
+  const correctAyah = lastAyahOfSurah(correctSurah)!;
+
+  let distractorPool = scopedSurahs.filter((n) => n !== correctSurah);
+  if (distractorPool.length < 3) {
+    for (const n of JUZ30_SURAH_ENDS) {
+      if (n !== correctSurah && !distractorPool.includes(n)) distractorPool.push(n);
+    }
+  }
+  const distractorSurahs = pickDistractors(distractorPool, correctSurah, 3);
+  const { options, correctIndex } = buildOptions(
+    correctSurah,
+    distractorSurahs,
+    (n) => `${surahName(n)} Suresi`,
+  );
+  return {
+    id: uid(),
+    mode: "page_end",
+    ayahId: correctAyah.id,
+    prompt: "Bu ayet hangi surenin son ayetidir?",
+    arabicPrompt: truncateAyahWords(correctAyah.arabic, 7),
+    promptCaption: "SURE SONU AYETİ",
+    options,
+    correctIndex,
+    explanation: `${surahName(correctSurah)} Suresi'nin son ayeti`,
+    difficulty,
+  };
 }
 
 function genPageEndFromPages(scope: AyahScope, difficulty: Difficulty): Question | null {

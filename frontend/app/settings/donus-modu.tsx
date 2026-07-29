@@ -146,9 +146,9 @@ export default function DonusModuScreen() {
           {t("settings.memorizationRange.donusModuSubtitle")}
         </Text>
 
-        {/* ── Level selector ── */}
-        <SettingSection title={t("settings.memorizationRange.donusModuLevelSectionTitle")}>
-          {LEVEL_OPTIONS.map((opt, i) => {
+        {/* ── Level pills (compact) ── */}
+        <View style={styles.levelBar}>
+          {LEVEL_OPTIONS.map((opt) => {
             const active = level === opt.kind;
             return (
               <TouchableOpacity
@@ -157,42 +157,28 @@ export default function DonusModuScreen() {
                 onPress={() => setLevel(opt.kind)}
                 activeOpacity={0.7}
                 style={[
-                  styles.kindRow,
-                  i > 0 && {
-                    borderTopWidth: StyleSheet.hairlineWidth,
-                    borderTopColor: colors.border,
+                  styles.levelPill,
+                  {
+                    backgroundColor: active ? colors.primary : colors.surface,
+                    borderColor: active ? colors.primary : colors.border,
                   },
                 ]}
               >
-                <View
+                <Text
                   style={[
-                    styles.kindIcon,
-                    { backgroundColor: active ? colors.primary : colors.surfaceSecondary },
+                    styles.levelPillText,
+                    { color: active ? colors.textOnPrimary : colors.textPrimary },
                   ]}
                 >
-                  <Ionicons
-                    name="flash"
-                    size={18}
-                    color={active ? "#fff" : colors.textPrimary}
-                  />
-                </View>
-                <View style={styles.kindBody}>
-                  <Text style={[styles.kindTitle, { color: colors.textPrimary }]}>
-                    {t(opt.titleKey as never)}
-                  </Text>
-                  <Text style={[styles.kindDesc, { color: colors.textSecondary }]}>
-                    {t(opt.descKey as never)}
-                  </Text>
-                </View>
-                <Ionicons
-                  name={active ? "radio-button-on" : "radio-button-off"}
-                  size={22}
-                  color={active ? colors.primary : colors.border}
-                />
+                  {opt.n} ile git
+                </Text>
               </TouchableOpacity>
             );
           })}
-        </SettingSection>
+        </View>
+        <Text style={[styles.levelHint, { color: colors.textSecondary }]}>
+          {t(`settings.memorizationRange.kindIleGit${pagesN}Desc` as never)}
+        </Text>
 
         {/* ── Cycle stepper + grid ── */}
         <SettingSection title={t("settings.memorizationRange.donusModuGridSectionTitle")}>
@@ -377,25 +363,23 @@ export default function DonusModuScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { padding: 20 },
-  intro: { fontSize: 13, lineHeight: 19, marginBottom: 16, marginTop: -4 },
-  kindRow: {
-    minHeight: 62,
+  intro: { fontSize: 13, lineHeight: 19, marginBottom: 14, marginTop: -4 },
+  levelBar: {
     flexDirection: "row",
-    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 8,
+  },
+  levelPill: {
     paddingHorizontal: 14,
-    paddingVertical: 11,
-    gap: 12,
-  },
-  kindIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    minWidth: 62,
     alignItems: "center",
-    justifyContent: "center",
   },
-  kindBody: { flex: 1 },
-  kindTitle: { fontSize: 15, fontWeight: "700", letterSpacing: -0.1 },
-  kindDesc: { fontSize: 12, marginTop: 2, lineHeight: 16 },
+  levelPillText: { fontSize: 13, fontWeight: "700" },
+  levelHint: { fontSize: 12, marginBottom: 18, fontStyle: "italic" },
   gridBody: { padding: 14 },
   totalText: { fontSize: 13, fontWeight: "700", marginBottom: 12 },
   cycleRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 },

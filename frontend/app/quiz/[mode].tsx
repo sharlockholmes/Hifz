@@ -70,6 +70,7 @@ export default function QuizScreen() {
 
   // Initial load — supports resume from saved in-progress session
   useEffect(() => {
+    let cancelled = false;
     (async () => {
       const existing = await loadInProgress();
       const sameMode =
@@ -80,6 +81,7 @@ export default function QuizScreen() {
 
       if (sameMode && existing) {
         // Resume!
+        if (cancelled) return;
         setQuestions(existing.questions);
         setIdx(existing.idx);
         setCorrectCount(existing.correctCount);
@@ -96,17 +98,31 @@ export default function QuizScreen() {
       if (isMistakes) {
         const m = await loadMistakes();
         const qs = m.slice(0, QUESTIONS_PER_SESSION).map(buildMistakeQuestion);
+        if (cancelled) return;
         setQuestions(qs);
       } else {
         const avoid = await loadRecentKeys();
-        setQuestions(
-          generateQuiz(quizMode, QUESTIONS_PER_SESSION, settings.difficulty, avoid, scope, {
-            strict: settings.strictDistractors,
-          }),
+        // Yield to the UI thread so the loader can render BEFORE the
+        // (potentially expensive) quiz generation blocks the JS thread.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (cancelled) return;
+        const qs = generateQuiz(
+          quizMode,
+          QUESTIONS_PER_SESSION,
+          settings.difficulty,
+          avoid,
+          scope,
+          { strict: settings.strictDistractors },
         );
+        if (cancelled) return;
+        setQuestions(qs);
       }
+      if (cancelled) return;
       setReady(true);
     })();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

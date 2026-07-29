@@ -44,6 +44,13 @@ export interface AyahScope {
   label: string;
   /** Full sentence for the settings summary card. */
   description: string;
+  /** When set, the scope was built via a Dönüş Modu (ile_git) range on
+   *  this specific juz. Quiz generators use this to switch to the
+   *  "1. Cüz - Son N. Sayfa" label format and, for juz 30, surah-based
+   *  page questions. */
+  donusModuActiveJuz?: number;
+  /** How many pages `N` in ile_git_N — 1 / 2 / 3 / 5 / 10. */
+  donusModuPageCount?: number;
 }
 
 const ALL_PAGES: number[] = Array.from(
@@ -203,12 +210,15 @@ export function computeScope(
       const first = pages[0];
       const last = pages[pages.length - 1];
       const pageRangeLabel = first === last ? `${first}` : `${first}–${last}`;
-      return buildScope(
+      const scope = buildScope(
         ayahs,
         `Dönüş ${rev.activeCycle} · ${n} ile git · ${juz}. Cüz`,
         `${n} ile git — Dönüş ${rev.activeCycle}, ${juz}. Cüzün son ${n} sayfası (${pageRangeLabel})`,
         false,
       );
+      scope.donusModuActiveJuz = juz;
+      scope.donusModuPageCount = n;
+      return scope;
     }
 
     default:
