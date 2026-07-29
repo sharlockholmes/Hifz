@@ -12,6 +12,7 @@ import { ScreenHeader } from "@/src/components/Common";
 import { OptionButton } from "@/src/components/OptionButton";
 import { ProgressBar } from "@/src/components/ProgressBar";
 import { useTheme } from "@/src/context/ThemeContext";
+import { AYAH_BY_ID, pageWithinJuz } from "@/src/data/ayahs";
 import { getModeMeta } from "@/src/data/quiz-modes";
 import { useMemorizationScope } from "@/src/hooks/use-memorization-scope";
 import { t } from "@/src/i18n";
@@ -29,8 +30,81 @@ import {
   saveSession,
 } from "@/src/utils/progress";
 import { generateQuiz, questionKey } from "@/src/utils/quiz-generator";
+import { rangeBadgeLabel } from "@/src/utils/memorization-range";
 
 const QUESTIONS_PER_SESSION = 10;
+
+/**
+ * Hafız-friendly answer insight block.
+ * Shows Sure / Ayet / Cüz / Sayfa on the referenced ayah plus the active
+ * Ezber Aralığı context — so the student sees not just where the ayah
+ * lives in the Mushaf but how it maps to their current revision scope.
+ */
+interface AnswerInsightProps {
+  ayahId: string;
+  memorizationRangeLabel: string;
+  colors: { textPrimary: string; textSecondary: string; border: string };
+}
+function AnswerInsight({ ayahId, memorizationRangeLabel, colors }: AnswerInsightProps) {
+  const ayah = AYAH_BY_ID.get(ayahId);
+  if (!ayah) return null;
+  const relPage = pageWithinJuz(ayah.page, ayah.juz);
+  const rows: Array<{ label: string; value: string }> = [
+    { label: "Sure", value: ayah.surahName },
+    { label: "Ayet", value: String(ayah.ayahNumber) },
+    { label: "Cüz", value: `${ayah.juz}` },
+    { label: "Sayfa", value: `${ayah.page} (Cüzün ${relPage}. Sayfası)` },
+    { label: "Ezber Aralığı", value: memorizationRangeLabel },
+  ];
+  return (
+    <View style={insightStyles.wrap}>
+      {rows.map((r, i) => (
+        <View
+          key={r.label}
+          style={[
+            insightStyles.row,
+            i < rows.length - 1 ? { borderBottomColor: colors.border, borderBottomWidth: 1 } : null,
+          ]}
+        >
+          <Text style={[insightStyles.label, { color: colors.textSecondary }]}>{r.label}</Text>
+          <Text
+            style={[insightStyles.value, { color: colors.textPrimary }]}
+            numberOfLines={2}
+            ellipsizeMode="tail"
+          >
+            {r.value}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const insightStyles = StyleSheet.create({
+  wrap: {
+    marginTop: 8,
+  },
+  row: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 6,
+    gap: 12,
+  },
+  label: {
+    fontSize: 12,
+    fontWeight: "600",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    flexShrink: 0,
+  },
+  value: {
+    fontSize: 13,
+    fontWeight: "600",
+    textAlign: "right",
+    flex: 1,
+  },
+});
 
 function buildMistakeQuestion(m: Answer): Question {
   return {
@@ -49,6 +123,7 @@ export default function QuizScreen() {
   const { colors, settings } = useTheme();
   const insets = useSafeAreaInsets();
   const scope = useMemorizationScope();
+  const scrollRef = useRef<ScrollView>(null);
 
   const isMistakes = mode === "mistakes-only";
   const quizMode = (isMistakes ? "continue" : (mode as QuizMode)) || "continue";
@@ -202,6 +277,12 @@ export default function QuizScreen() {
     setIdx(newIdx);
     setSelected(null);
     setRevealed(false);
+    // Scroll the new question into view from the top of the ScrollView so
+    // the user doesn't have to manually scroll back up after each answer.
+    // `animated: true` gives a smooth glide instead of a jarring jump.
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+    });
     // Persist updated progress
     await persistInProgress(newIdx);
   };
@@ -323,6 +404,7 @@ export default function QuizScreen() {
       testID="quiz-screen"
     >
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
       >
@@ -422,11 +504,14 @@ export default function QuizScreen() {
               >
                 {selected === current.correctIndex ? t("quiz.correct") : t("quiz.wrong")}
               </Text>
-              {current.explanation ? (
-                <Text style={[styles.feedbackText, { color: colors.textSecondary }]}>
-                  {current.explanation}
-                </Text>
-              ) : null}
+              <AnswerInsight
+                ayahId={current.ayahId}
+                memorizationRangeLabel={rangeBadgeLabel(
+                  settings.memorizationRange,
+                  settings.revisionCycle,
+                )}
+                colors={colors}
+              />
             </View>
           </View>
         ) : null}
