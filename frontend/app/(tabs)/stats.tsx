@@ -103,7 +103,7 @@ export default function StatsScreen() {
           </Card>
         </View>
 
-        <Card style={{ marginTop: 14 }}>
+        <Card variant="elevated" highlighted style={{ marginTop: 14 }}>
           <View style={styles.streakRow}>
             <View>
               <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>{t("stats.dailyStreakShort")}</Text>

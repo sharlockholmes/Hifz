@@ -85,11 +85,19 @@ export default function Home() {
           <View
             style={[
               styles.streakBadge,
-              { backgroundColor: colors.surface, borderColor: colors.border },
+              {
+                backgroundColor: colors.secondaryMuted,
+                borderColor: colors.secondary,
+                shadowColor: colors.glowSecondary,
+                shadowOffset: { width: 0, height: 4 },
+                shadowRadius: 12,
+                shadowOpacity: 1,
+                elevation: 4,
+              },
             ]}
           >
             <Ionicons name="flame" size={16} color={colors.secondary} />
-            <Text style={[styles.streakText, { color: colors.textPrimary }]}>
+            <Text style={[styles.streakText, { color: colors.secondary }]}>
               {t("greeting.streakDays", { count: agg?.streak ?? 0 })}
             </Text>
           </View>
@@ -102,7 +110,15 @@ export default function Home() {
           activeOpacity={0.85}
           style={[
             styles.rangeBadge,
-            { backgroundColor: colors.surface, borderColor: colors.border },
+            {
+              backgroundColor: colors.surfaceElevated,
+              borderColor: colors.borderStrong,
+              shadowColor: mode === "dark" ? "#000" : "#0a1d12",
+              shadowOffset: { width: 0, height: 4 },
+              shadowRadius: 10,
+              shadowOpacity: mode === "dark" ? 0.4 : 0.05,
+              elevation: 3,
+            },
           ]}
         >
           <Ionicons name="compass" size={16} color={colors.secondary} />
@@ -121,14 +137,22 @@ export default function Home() {
 
         {/* Daily progress card */}
         <LinearGradient
-          colors={
-            mode === "dark"
-              ? [colors.primary, "#0d2e19"]
-              : ["#105D26", "#0C4A1E"]
-          }
+          colors={[colors.gradientHeroFrom, colors.gradientHeroTo]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.heroCard}
+          style={[
+            styles.heroCard,
+            {
+              // Soft coloured glow behind the hero card so it feels premium
+              // on the darker background. iOS honours shadow*; Android uses
+              // `elevation` which we already set for elevated cards.
+              shadowColor: colors.glowPrimary,
+              shadowOffset: { width: 0, height: 10 },
+              shadowRadius: 24,
+              shadowOpacity: 1,
+              elevation: 8,
+            },
+          ]}
         >
           <View style={styles.heroTop}>
             <View>
@@ -195,9 +219,14 @@ export default function Home() {
             style={[
               styles.quickBtn,
               {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.borderStrong,
                 opacity: inProgress ? 1 : 0.55,
+                shadowColor: mode === "dark" ? "#000" : "#0a1d12",
+                shadowOffset: { width: 0, height: 6 },
+                shadowRadius: 14,
+                shadowOpacity: mode === "dark" ? 0.45 : 0.06,
+                elevation: 4,
               },
             ]}
           >
@@ -216,7 +245,15 @@ export default function Home() {
             onPress={() => router.push("/exam")}
             style={[
               styles.quickBtn,
-              { backgroundColor: colors.primary, borderColor: colors.primary },
+              {
+                backgroundColor: colors.primary,
+                borderColor: colors.primary,
+                shadowColor: colors.glowPrimary,
+                shadowOffset: { width: 0, height: 8 },
+                shadowRadius: 20,
+                shadowOpacity: 1,
+                elevation: 6,
+              },
             ]}
           >
             <Ionicons name="ribbon" size={22} color="#fff" />

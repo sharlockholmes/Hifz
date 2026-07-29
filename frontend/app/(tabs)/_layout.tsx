@@ -43,18 +43,25 @@ export default function TabsLayout() {
           marginTop: Platform.OS === "android" ? 2 : 0,
         },
         tabBarStyle: {
-          backgroundColor: colors.surface,
+          backgroundColor: colors.surfaceTabBar,
           borderTopColor: colors.border,
-          borderTopWidth: 1,
+          borderTopWidth: StyleSheet.hairlineWidth,
           height: TABBAR_INTERIOR_HEIGHT + bottomPad,
           paddingBottom: bottomPad,
           paddingTop: 6,
+          // Upward-facing shadow lifts the tab bar off the page and makes
+          // the boundary visually distinct without needing a thick border.
+          shadowColor: mode === "dark" ? "#000" : "#0a1d12",
+          shadowOffset: { width: 0, height: -4 },
+          shadowOpacity: mode === "dark" ? 0.5 : 0.05,
+          shadowRadius: 14,
+          elevation: 12,
         },
         tabBarBackground: () => (
           <View
             style={[
               StyleSheet.absoluteFill,
-              { backgroundColor: mode === "dark" ? colors.surface : colors.surface },
+              { backgroundColor: colors.surfaceTabBar },
             ]}
           />
         ),

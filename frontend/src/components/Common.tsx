@@ -12,7 +12,7 @@ interface StatChipProps {
 }
 
 export function StatChip({ icon, label, value, accent = "primary", testID }: StatChipProps) {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
   const tone = accent === "gold" ? colors.secondary : colors.primary;
   return (
     <View
@@ -20,12 +20,17 @@ export function StatChip({ icon, label, value, accent = "primary", testID }: Sta
       style={[
         styles.wrap,
         {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
+          backgroundColor: colors.surfaceElevated,
+          borderColor: colors.borderStrong,
+          shadowColor: mode === "dark" ? "#000" : "#0a1d12",
+          shadowOffset: { width: 0, height: 4 },
+          shadowRadius: 12,
+          shadowOpacity: mode === "dark" ? 0.35 : 0.05,
+          elevation: 2,
         },
       ]}
     >
-      <View style={[styles.iconWrap, { backgroundColor: tone + "1F" }]}>
+      <View style={[styles.iconWrap, { backgroundColor: tone + "22" }]}>
         <Ionicons name={icon} size={18} color={tone} />
       </View>
       <View style={styles.textCol}>
