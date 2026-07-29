@@ -129,6 +129,37 @@ export const tr = {
     aboutDesc:
       "Tam Kuran-ı Kerim veritabanı (114 sure, 30 cüz, 604 sayfa) ile geliştirilmiştir.",
 
+    // ---- Reminder / Hafızlığı Hatırlat ----
+    reminder: {
+      sectionTitle: "HATIRLATMA",
+      title: "Hafızlığı Hatırlat",
+      subtitle: "Seçtiğin gün ve saatte kısa, motive edici bir bildirim al.",
+      enableLabel: "Bildirimleri Aç",
+      daysTitle: "Günler",
+      everyDay: "Her Gün",
+      dayShort: {
+        mon: "Pzt",
+        tue: "Sal",
+        wed: "Çar",
+        thu: "Per",
+        fri: "Cum",
+        sat: "Cmt",
+        sun: "Paz",
+      },
+      timeTitle: "Saat",
+      permissionTitle: "Bildirim İzni Gerekli",
+      permissionText:
+        "Hafızlık hatırlatmalarını göndermek için bildirim iznine ihtiyacımız var.",
+      permissionCta: "İzin İste",
+      permissionBlockedText:
+        "Bildirim izni engellenmiş. Cihaz ayarlarından bu uygulamaya izin verebilirsin.",
+      permissionSettingsCta: "Ayarları Aç",
+      previewTitle: "Örnek Bildirim Mesajı",
+      previewNote:
+        "Her hatırlatma bu mesajlardan birini rastgele seçer — böylece her seferinde taze bir teşvik gelir.",
+      countHint: "{{count}} bildirim planlandı",
+    },
+
     // ---- Memorization Range ----
     memorizationRange: {
       title: "Ezber Aralığı",

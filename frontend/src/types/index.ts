@@ -126,6 +126,16 @@ export interface AppSettings {
    *  range too. When false (default), distractors can be pulled from
    *  the entire Quran so the four options are always distinct. */
   strictDistractors: boolean;
+  /** Local reminder ("Hafızlığı Hatırlat") — off by default, no
+   *  permission requested until the user explicitly enables it. */
+  reminder: {
+    enabled: boolean;
+    /** ISO weekdays 1=Mon .. 7=Sun */
+    weekdays: number[];
+    /** Local time-of-day, 24h */
+    hour: number;
+    minute: number;
+  };
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -135,6 +145,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   memorizationRange: DEFAULT_MEMORIZATION_RANGE,
   revisionCycle: DEFAULT_REVISION_CYCLE,
   strictDistractors: false,
+  reminder: {
+    enabled: false,
+    weekdays: [1, 2, 3, 4, 5, 6, 7],
+    hour: 20,
+    minute: 0,
+  },
 };
 
 export const TOTAL_REVISION_CYCLES = 20;

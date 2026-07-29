@@ -17,6 +17,7 @@ import { t } from "@/src/i18n";
 import { AppSettings } from "@/src/types";
 import { rangeBadgeLabel } from "@/src/utils/memorization-range";
 import { clearAllProgress } from "@/src/utils/progress";
+import { ReminderSection } from "@/src/components/settings/ReminderSection";
 
 type ThemeOption = AppSettings["themeMode"];
 
@@ -117,6 +118,19 @@ export default function SettingsScreen() {
             options={fontOptions}
             compareEpsilon={0.05}
             onChange={(v) => updateSettings({ fontScale: v })}
+          />
+        </SettingSection>
+
+        {/* Hafızlığı Hatırlat — local notifications */}
+        <SettingSection title={t("settings.reminder.sectionTitle")}>
+          <ReminderSection
+            enabled={settings.reminder.enabled}
+            weekdays={settings.reminder.weekdays}
+            hour={settings.reminder.hour}
+            minute={settings.reminder.minute}
+            onChange={(patch) =>
+              updateSettings({ reminder: { ...settings.reminder, ...patch } })
+            }
           />
         </SettingSection>
 
