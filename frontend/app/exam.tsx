@@ -70,7 +70,7 @@ export default function ExamScreen() {
   const start = async () => {
     const avoid = await loadRecentKeys();
     setQuestions(
-      generateExam(EXAM_QUESTIONS, settings.difficulty, avoid, scope, {
+      generateExam(EXAM_QUESTIONS, avoid, scope, {
         strict: settings.strictDistractors,
       }),
     );

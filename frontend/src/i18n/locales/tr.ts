@@ -107,11 +107,6 @@ export const tr = {
     themeLight: "Açık",
     themeDark: "Koyu",
 
-    difficultyTitle: "Zorluk Seviyesi",
-    difficultyEasy: "Kolay",
-    difficultyMedium: "Orta",
-    difficultyHard: "Zor",
-
     fontTitle: "Yazı Boyutu",
     fontSmall: "Küçük",
     fontNormal: "Normal",

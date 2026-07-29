@@ -7,8 +7,6 @@ export type QuizMode =
   | "previous" // Önceki Ayet
   | "next"; // Sonraki Ayet
 
-export type Difficulty = "easy" | "medium" | "hard";
-
 export interface Question {
   id: string;
   mode: QuizMode;
@@ -20,7 +18,6 @@ export interface Question {
   options: string[];
   correctIndex: number;
   explanation?: string;
-  difficulty: Difficulty;
 }
 
 export interface Answer {
@@ -122,7 +119,6 @@ export const DEFAULT_REVISION_CYCLE: RevisionCycleState = {
 export interface AppSettings {
   themeMode: "system" | "light" | "dark";
   fontScale: number;
-  difficulty: Difficulty;
   soundEnabled: boolean;
   memorizationRange: MemorizationRange;
   revisionCycle: RevisionCycleState;
@@ -135,7 +131,6 @@ export interface AppSettings {
 export const DEFAULT_SETTINGS: AppSettings = {
   themeMode: "system",
   fontScale: 1,
-  difficulty: "medium",
   soundEnabled: true,
   memorizationRange: DEFAULT_MEMORIZATION_RANGE,
   revisionCycle: DEFAULT_REVISION_CYCLE,

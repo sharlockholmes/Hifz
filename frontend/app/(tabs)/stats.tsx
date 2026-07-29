@@ -2,6 +2,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
 import { BarChart, BarData } from "@/src/components/BarChart";
 import { Card } from "@/src/components/Card";
@@ -25,6 +26,7 @@ export default function StatsScreen() {
   const { colors } = useTheme();
   const [agg, setAgg] = useState<AggregateStats | null>(null);
   const [range, setRange] = useState<Range>("week");
+  const tabBarHeight = useBottomTabBarHeight();
 
   useFocusEffect(
     useCallback(() => {
@@ -77,7 +79,7 @@ export default function StatsScreen() {
       style={[styles.safe, { backgroundColor: colors.background }]}
       testID="stats-screen"
     >
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 24 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: tabBarHeight + 24 }]} showsVerticalScrollIndicator={false}>
         <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("stats.eyebrow")}</Text>
         <Text style={[styles.title, { color: colors.textPrimary }]}>{t("stats.title")}</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{t("stats.subtitle")}</Text>

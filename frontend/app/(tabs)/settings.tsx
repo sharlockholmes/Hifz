@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
 import { Button } from "@/src/components/Button";
 import {
@@ -13,7 +14,7 @@ import {
 } from "@/src/components/settings/SettingRow";
 import { useTheme } from "@/src/context/ThemeContext";
 import { t } from "@/src/i18n";
-import { AppSettings, Difficulty } from "@/src/types";
+import { AppSettings } from "@/src/types";
 import { rangeBadgeLabel } from "@/src/utils/memorization-range";
 import { clearAllProgress } from "@/src/utils/progress";
 
@@ -24,17 +25,12 @@ export default function SettingsScreen() {
   const router = useRouter();
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetDone, setResetDone] = useState(false);
+  const tabBarHeight = useBottomTabBarHeight();
 
   const themeOptions = [
     { key: "system" as ThemeOption, label: t("settings.themeSystem"), icon: "phone-portrait" as const },
     { key: "light" as ThemeOption, label: t("settings.themeLight"), icon: "sunny" as const },
     { key: "dark" as ThemeOption, label: t("settings.themeDark"), icon: "moon" as const },
-  ];
-
-  const difficultyOptions = [
-    { key: "easy" as Difficulty, label: t("settings.difficultyEasy") },
-    { key: "medium" as Difficulty, label: t("settings.difficultyMedium") },
-    { key: "hard" as Difficulty, label: t("settings.difficultyHard") },
   ];
 
   const fontOptions = [
@@ -53,9 +49,10 @@ export default function SettingsScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
-          // Tab bar sits BELOW the scene container (default Expo Router
-          // Tabs), so content padding only needs a small bottom buffer.
-          { paddingBottom: 24 },
+          // Content must clear the Tabs.Screen bottom bar. `useBottomTabBarHeight`
+          // returns 60 + insets.bottom on iOS (~85 px on notched devices) and
+          // a similar figure on Android, so this padding is device-safe.
+          { paddingBottom: tabBarHeight + 24 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -107,15 +104,10 @@ export default function SettingsScreen() {
           />
         </SettingSection>
 
-        {/* Difficulty */}
-        <SettingSection title={t("settings.difficultyTitle")}>
-          <SettingPillGroup
-            testIDPrefix="difficulty"
-            value={settings.difficulty}
-            options={difficultyOptions}
-            onChange={(v) => updateSettings({ difficulty: v })}
-          />
-        </SettingSection>
+        {/* Difficulty setting removed — was never actually applied to
+            question generation (dead code). All questions are of uniform
+            challenge; per-mode difficulty may return in a future release
+            when tied to real distractor-selection heuristics. */}
 
         {/* Font size */}
         <SettingSection title={t("settings.fontTitle")}>

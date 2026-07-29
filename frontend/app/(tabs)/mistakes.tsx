@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
 import { Button } from "@/src/components/Button";
 import { Card } from "@/src/components/Card";
@@ -16,6 +17,7 @@ export default function MistakesScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const [items, setItems] = useState<Answer[]>([]);
+  const tabBarHeight = useBottomTabBarHeight();
 
   const refresh = useCallback(async () => {
     setItems(await loadMistakes());
@@ -33,7 +35,7 @@ export default function MistakesScreen() {
       style={[styles.safe, { backgroundColor: colors.background }]}
       testID="mistakes-screen"
     >
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 24 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: tabBarHeight + 24 }]} showsVerticalScrollIndicator={false}>
         <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("mistakes.eyebrow")}</Text>
         <Text style={[styles.title, { color: colors.textPrimary }]}>{t("mistakes.title")}</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>

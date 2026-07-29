@@ -91,7 +91,7 @@ for (const [n, kind] of N_LEVELS) {
 
     for (const mode of MODES) {
       let modeFail = 0;
-      const qs = generateQuiz(mode, QUESTIONS_PER_COMBO, "medium", [], scope, {
+      const qs = generateQuiz(mode, QUESTIONS_PER_COMBO, [], scope, {
         strict: false,
       });
 
@@ -198,7 +198,7 @@ for (const rangeKind of ["all", "single_juz", "multiple_juz"] as const) {
         : { kind: "multiple_juz" as const, juzStart: 10, juzEnd: 12 };
   const scope = computeScope(range, undefined);
   for (const mode of MODES) {
-    const q = generateQuestion(mode, "medium", scope);
+    const q = generateQuestion(mode, scope);
     if (!q || !q.options || q.options.length !== 4) {
       fail(`${rangeKind} ${mode}: bad question`);
     } else {

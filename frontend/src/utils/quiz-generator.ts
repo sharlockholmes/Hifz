@@ -13,7 +13,7 @@ import {
   pageWithinJuz,
   truncateAyahWords,
 } from "@/src/data/ayahs";
-import { Difficulty, Question, QuizMode } from "@/src/types";
+import { Question, QuizMode } from "@/src/types";
 import { AyahScope, allQuranScope } from "@/src/utils/memorization-range";
 
 /**
@@ -201,7 +201,7 @@ function poolWithFallback<T>(primary: T[], fallback: T[], min: number, strict: b
 }
 
 // ---- Individual mode generators (scope-aware) ----
-function genContinue(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
+function genContinue(scope: AyahScope, strict: boolean): Question | null {
   const cand = scope.ayahs.filter((a) => a.arabic.split(" ").length >= 2);
   if (cand.length === 0) return null;
   const ayah = rand(cand);
@@ -224,11 +224,10 @@ function genContinue(scope: AyahScope, difficulty: Difficulty, strict: boolean):
     options,
     correctIndex,
     explanation: `${ayah.surahName} Suresi, ${ayah.ayahNumber}. ayet`,
-    difficulty,
   };
 }
 
-function genPrevious(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
+function genPrevious(scope: AyahScope, strict: boolean): Question | null {
   const candidates = scope.ayahs.filter((a) => {
     const prev = findAyah(`${a.surahNumber}:${a.ayahNumber - 1}`);
     return prev && !isBasmala(prev.arabic);
@@ -258,11 +257,10 @@ function genPrevious(scope: AyahScope, difficulty: Difficulty, strict: boolean):
     options,
     correctIndex,
     explanation: `${ayah.surahName} ${ayah.ayahNumber - 1}. ayet`,
-    difficulty,
   };
 }
 
-function genNext(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
+function genNext(scope: AyahScope, strict: boolean): Question | null {
   const candidates = scope.ayahs.filter((a) => {
     const nx = findAyah(`${a.surahNumber}:${a.ayahNumber + 1}`);
     return nx && !isBasmala(nx.arabic);
@@ -289,11 +287,10 @@ function genNext(scope: AyahScope, difficulty: Difficulty, strict: boolean): Que
     options,
     correctIndex,
     explanation: `${ayah.surahName} ${ayah.ayahNumber + 1}. ayet`,
-    difficulty,
   };
 }
 
-function genSurah(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
+function genSurah(scope: AyahScope, strict: boolean): Question | null {
   if (scope.ayahs.length === 0) return null;
   const ayah = rand(scope.ayahs);
   const correct = SURAHS.find((s) => s.number === ayah.surahNumber)!;
@@ -316,11 +313,10 @@ function genSurah(scope: AyahScope, difficulty: Difficulty, strict: boolean): Qu
     options,
     correctIndex,
     explanation: `${ayah.surahName} Suresi, ${ayah.ayahNumber}. ayet`,
-    difficulty,
   };
 }
 
-function genJuz(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
+function genJuz(scope: AyahScope, strict: boolean): Question | null {
   if (scope.ayahs.length === 0) return null;
   const ayah = rand(scope.ayahs);
   const correct = ayah.juz;
@@ -339,7 +335,6 @@ function genJuz(scope: AyahScope, difficulty: Difficulty, strict: boolean): Ques
     options,
     correctIndex,
     explanation: `${ayah.juz}. Cüz - ${ayah.surahName} ${ayah.ayahNumber}`,
-    difficulty,
   };
 }
 
@@ -357,28 +352,28 @@ function sonPageLabel(page: number, juz: number): string {
 }
 
 // ---------- page_start ----------
-function genPageStart(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
+function genPageStart(scope: AyahScope, strict: boolean): Question | null {
   if (AYAHS_BY_PAGE.size < 4) return null;
 
   // Dönüş Modu: use the "Son N. Sayfa" label format on options and, for
   // juz 30, switch to a surah-based question.
   if (scope.donusModuActiveJuz !== undefined) {
     const juz = scope.donusModuActiveJuz;
-    if (juz === 30) return genPageStartJuz30DonusModu(scope, difficulty);
-    return genPageStartDonusModu(scope, juz, difficulty);
+    if (juz === 30) return genPageStartJuz30DonusModu(scope);
+    return genPageStartDonusModu(scope, juz);
   }
 
   // When scope is All-Quran, keep original juz-random behaviour so the
   // Juz 30 surah-based branch still surfaces sometimes.
   if (scope.isAll) {
     const juz = rand(scope.juzs);
-    if (juz === 30) return genPageStartJuz30Surahs(difficulty);
-    return genPageStartJuzPages(juz, difficulty);
+    if (juz === 30) return genPageStartJuz30Surahs();
+    return genPageStartJuzPages(juz);
   }
 
   // Other scoped modes (single_juz / multiple_juz / individual_surahs)
   // still use the generic page-based path.
-  return genPageStartFromPages(scope, difficulty);
+  return genPageStartFromPages(scope);
 }
 
 /**
@@ -392,7 +387,6 @@ function genPageStart(scope: AyahScope, difficulty: Difficulty, strict: boolean)
 function genPageStartDonusModu(
   scope: AyahScope,
   juz: number,
-  difficulty: Difficulty,
 ): Question | null {
   const scopePages = scope.pages.filter((p) => pagesOfJuz(juz).includes(p));
   if (scopePages.length === 0) return null;
@@ -420,7 +414,6 @@ function genPageStartDonusModu(
     options: all,
     correctIndex,
     explanation: `${correctLabel} — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
-    difficulty,
   };
 }
 
@@ -434,7 +427,6 @@ function genPageStartDonusModu(
  */
 function genPageStartJuz30DonusModu(
   scope: AyahScope,
-  difficulty: Difficulty,
 ): Question | null {
   const scopePageSet = new Set(scope.pages);
   const scopedSurahs = JUZ30_SURAH_STARTS.filter((n) => {
@@ -471,11 +463,10 @@ function genPageStartJuz30DonusModu(
     options,
     correctIndex,
     explanation: `${surahName(correctSurah)} Suresi'nin ilk ayeti`,
-    difficulty,
   };
 }
 
-function genPageStartFromPages(scope: AyahScope, difficulty: Difficulty): Question | null {
+function genPageStartFromPages(scope: AyahScope): Question | null {
   const pages = scope.pages;
   if (pages.length < 2) return null;
   const askByAyah = Math.random() < 0.7;
@@ -507,7 +498,6 @@ function genPageStartFromPages(scope: AyahScope, difficulty: Difficulty): Questi
       options,
       correctIndex,
       explanation: `${correctAyah.juz}. Cüz, ${correctRel}. Sayfa — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
-      difficulty,
     };
   }
 
@@ -534,11 +524,10 @@ function genPageStartFromPages(scope: AyahScope, difficulty: Difficulty): Questi
     options,
     correctIndex,
     explanation: `${correct.juz}. Cüz ${rel}. Sayfa başı: ${correct.surahName} ${correct.ayahNumber}`,
-    difficulty,
   };
 }
 
-function genPageStartJuz30Surahs(difficulty: Difficulty): Question | null {
+function genPageStartJuz30Surahs(): Question | null {
   if (JUZ30_SURAH_STARTS.length < 4) return null;
   const askJuzSurah = Math.random() < 0.7;
 
@@ -561,7 +550,6 @@ function genPageStartJuz30Surahs(difficulty: Difficulty): Question | null {
       options,
       correctIndex,
       explanation: `${surahName(correctSurah)} Suresi'nin ilk ayeti`,
-      difficulty,
     };
   }
 
@@ -583,11 +571,10 @@ function genPageStartJuz30Surahs(difficulty: Difficulty): Question | null {
     options,
     correctIndex,
     explanation: `${surahName(correctSurah)} Suresi başı`,
-    difficulty,
   };
 }
 
-function genPageStartJuzPages(juz: number, difficulty: Difficulty): Question | null {
+function genPageStartJuzPages(juz: number): Question | null {
   const juzAyahs = AYAHS_BY_JUZ.get(juz) || [];
   const juzPages = Array.from(new Set(juzAyahs.map((a) => a.page)));
   if (juzPages.length < 4) return null;
@@ -600,26 +587,26 @@ function genPageStartJuzPages(juz: number, difficulty: Difficulty): Question | n
     label: `${juz}. Cüz`,
     description: `${juz}. Cüz`,
   };
-  return genPageStartFromPages(scope, difficulty);
+  return genPageStartFromPages(scope);
 }
 
 // ---------- page_end ----------
-function genPageEnd(scope: AyahScope, difficulty: Difficulty, strict: boolean): Question | null {
+function genPageEnd(scope: AyahScope, strict: boolean): Question | null {
   if (AYAHS_BY_PAGE.size < 4) return null;
 
   if (scope.donusModuActiveJuz !== undefined) {
     const juz = scope.donusModuActiveJuz;
-    if (juz === 30) return genPageEndJuz30DonusModu(scope, difficulty);
-    return genPageEndDonusModu(scope, juz, difficulty);
+    if (juz === 30) return genPageEndJuz30DonusModu(scope);
+    return genPageEndDonusModu(scope, juz);
   }
 
   if (scope.isAll) {
     const juz = rand(scope.juzs);
-    if (juz === 30) return genPageEndJuz30Surahs(difficulty);
-    return genPageEndJuzPages(juz, difficulty);
+    if (juz === 30) return genPageEndJuz30Surahs();
+    return genPageEndJuzPages(juz);
   }
 
-  return genPageEndFromPages(scope, difficulty);
+  return genPageEndFromPages(scope);
 }
 
 /**
@@ -630,7 +617,6 @@ function genPageEnd(scope: AyahScope, difficulty: Difficulty, strict: boolean): 
 function genPageEndDonusModu(
   scope: AyahScope,
   juz: number,
-  difficulty: Difficulty,
 ): Question | null {
   const scopePages = scope.pages.filter((p) => pagesOfJuz(juz).includes(p));
   if (scopePages.length === 0) return null;
@@ -656,7 +642,6 @@ function genPageEndDonusModu(
     options: all,
     correctIndex,
     explanation: `${correctLabel} — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
-    difficulty,
   };
 }
 
@@ -666,7 +651,6 @@ function genPageEndDonusModu(
  */
 function genPageEndJuz30DonusModu(
   scope: AyahScope,
-  difficulty: Difficulty,
 ): Question | null {
   const scopePageSet = new Set(scope.pages);
   const scopedSurahs = JUZ30_SURAH_ENDS.filter((n) => {
@@ -700,11 +684,10 @@ function genPageEndJuz30DonusModu(
     options,
     correctIndex,
     explanation: `${surahName(correctSurah)} Suresi'nin son ayeti`,
-    difficulty,
   };
 }
 
-function genPageEndFromPages(scope: AyahScope, difficulty: Difficulty): Question | null {
+function genPageEndFromPages(scope: AyahScope): Question | null {
   const pages = scope.pages;
   if (pages.length < 2) return null;
   const askByAyah = Math.random() < 0.7;
@@ -736,7 +719,6 @@ function genPageEndFromPages(scope: AyahScope, difficulty: Difficulty): Question
       options,
       correctIndex,
       explanation: `${correctAyah.juz}. Cüz, ${correctRel}. Sayfa — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
-      difficulty,
     };
   }
 
@@ -763,11 +745,10 @@ function genPageEndFromPages(scope: AyahScope, difficulty: Difficulty): Question
     options,
     correctIndex,
     explanation: `${correct.juz}. Cüz ${rel}. Sayfa sonu: ${correct.surahName} ${correct.ayahNumber}`,
-    difficulty,
   };
 }
 
-function genPageEndJuz30Surahs(difficulty: Difficulty): Question | null {
+function genPageEndJuz30Surahs(): Question | null {
   if (JUZ30_SURAH_ENDS.length < 4) return null;
   const askJuzSurah = Math.random() < 0.7;
 
@@ -790,7 +771,6 @@ function genPageEndJuz30Surahs(difficulty: Difficulty): Question | null {
       options,
       correctIndex,
       explanation: `${surahName(correctSurah)} Suresi'nin son ayeti`,
-      difficulty,
     };
   }
 
@@ -812,11 +792,10 @@ function genPageEndJuz30Surahs(difficulty: Difficulty): Question | null {
     options,
     correctIndex,
     explanation: `${surahName(correctSurah)} Suresi sonu`,
-    difficulty,
   };
 }
 
-function genPageEndJuzPages(juz: number, difficulty: Difficulty): Question | null {
+function genPageEndJuzPages(juz: number): Question | null {
   const juzAyahs = AYAHS_BY_JUZ.get(juz) || [];
   const juzPages = Array.from(new Set(juzAyahs.map((a) => a.page)));
   if (juzPages.length < 4) return null;
@@ -829,13 +808,12 @@ function genPageEndJuzPages(juz: number, difficulty: Difficulty): Question | nul
     label: `${juz}. Cüz`,
     description: `${juz}. Cüz`,
   };
-  return genPageEndFromPages(scope, difficulty);
+  return genPageEndFromPages(scope);
 }
 
 // ---- Public API ----
 export function generateQuestion(
   mode: QuizMode,
-  difficulty: Difficulty = "medium",
   scope: AyahScope = allQuranScope(),
   options: GenerateOptions = {},
 ): Question {
@@ -843,34 +821,34 @@ export function generateQuestion(
   let q: Question | null = null;
   switch (mode) {
     case "continue":
-      q = genContinue(scope, difficulty, strict);
+      q = genContinue(scope, strict);
       break;
     case "previous":
-      q = genPrevious(scope, difficulty, strict);
+      q = genPrevious(scope, strict);
       break;
     case "next":
-      q = genNext(scope, difficulty, strict);
+      q = genNext(scope, strict);
       break;
     case "surah":
-      q = genSurah(scope, difficulty, strict);
+      q = genSurah(scope, strict);
       break;
     case "juz":
-      q = genJuz(scope, difficulty, strict);
+      q = genJuz(scope, strict);
       break;
     case "page_start":
-      q = genPageStart(scope, difficulty, strict);
+      q = genPageStart(scope, strict);
       break;
     case "page_end":
-      q = genPageEnd(scope, difficulty, strict);
+      q = genPageEnd(scope, strict);
       break;
   }
   // If a mode failed entirely (very small scope), fall through modes in
   // order of tolerance. If everything fails, fall back to full-quran
   // continue so we always return *something*.
   if (!q) {
-    q = genContinue(scope, difficulty, strict)
-      || genSurah(scope, difficulty, strict)
-      || genContinue(allQuranScope(), difficulty, false)!;
+    q = genContinue(scope, strict)
+      || genSurah(scope, strict)
+      || genContinue(allQuranScope(), false)!;
   }
   return q;
 }
@@ -878,7 +856,6 @@ export function generateQuestion(
 export function generateQuiz(
   mode: QuizMode,
   count: number,
-  difficulty: Difficulty = "medium",
   avoidKeys: string[] = [],
   scope: AyahScope = allQuranScope(),
   options: GenerateOptions = {},
@@ -893,7 +870,7 @@ export function generateQuiz(
 
   while (out.length < count && attempts < maxAttempts && consecutiveDupes < DUPE_LIMIT) {
     attempts += 1;
-    const q = generateQuestion(mode, difficulty, scope, options);
+    const q = generateQuestion(mode, scope, options);
     const key = questionKey(q);
     if (localSeen.has(key)) {
       consecutiveDupes += 1;
@@ -909,7 +886,7 @@ export function generateQuiz(
   let extraAttempts = 0;
   while (out.length < count && extraAttempts < count * 6) {
     extraAttempts += 1;
-    const q = generateQuestion(mode, difficulty, scope, options);
+    const q = generateQuestion(mode, scope, options);
     const key = questionKey(q);
     if (localSeen.has(key)) continue;
     localSeen.add(key);
@@ -921,7 +898,6 @@ export function generateQuiz(
 
 export function generateExam(
   count: number,
-  difficulty: Difficulty = "medium",
   avoidKeys: string[] = [],
   scope: AyahScope = allQuranScope(),
   options: GenerateOptions = {},
@@ -944,7 +920,7 @@ export function generateExam(
   const DUPE_LIMIT = count * 6;
   while (out.length < count && attempts < maxAttempts && consecutiveDupes < DUPE_LIMIT) {
     attempts += 1;
-    const q = generateQuestion(rand(weighted), difficulty, scope, options);
+    const q = generateQuestion(rand(weighted), scope, options);
     const key = questionKey(q);
     if (localSeen.has(key)) {
       consecutiveDupes += 1;
@@ -958,7 +934,7 @@ export function generateExam(
   let extraAttempts = 0;
   while (out.length < count && extraAttempts < count * 6) {
     extraAttempts += 1;
-    const q = generateQuestion(rand(weighted), difficulty, scope, options);
+    const q = generateQuestion(rand(weighted), scope, options);
     const key = questionKey(q);
     if (localSeen.has(key)) continue;
     localSeen.add(key);

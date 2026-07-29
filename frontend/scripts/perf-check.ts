@@ -49,7 +49,7 @@ const scenarios = [
 console.log("=== Cold run (warms caches) ===");
 for (const s of scenarios) {
   const scope = computeScope(s.range, s.rev);
-  measure(s.name, () => generateQuiz(s.mode, 10, "medium", [], scope));
+  measure(s.name, () => generateQuiz(s.mode, 10, [], scope));
 }
 
 console.log("\n=== Warm run × 3 (steady state) ===");
@@ -58,7 +58,7 @@ for (const s of scenarios) {
   const times: number[] = [];
   for (let i = 0; i < 3; i++) {
     times.push(measure(`${s.name} run ${i + 1}`, () =>
-      generateQuiz(s.mode, 10, "medium", [], scope),
+      generateQuiz(s.mode, 10, [], scope),
     ));
   }
   const avg = times.reduce((a, b) => a + b, 0) / times.length;

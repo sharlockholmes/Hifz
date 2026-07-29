@@ -54,7 +54,7 @@ for (const s of scenarios) {
 
   let scenarioFail = 0;
   for (let i = 0; i < N; i++) {
-    const q = generateQuestion(s.mode, "medium", scope);
+    const q = generateQuestion(s.mode, scope);
     const ayah = AYAH_BY_ID.get(q.ayahId)!;
 
     // 1. asked ayah must live on a scope page

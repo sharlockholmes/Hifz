@@ -40,7 +40,6 @@ function buildMistakeQuestion(m: Answer): Question {
     prompt: m.prompt,
     options: m.options,
     correctIndex: m.correctIndex,
-    difficulty: "medium",
   };
 }
 
@@ -109,7 +108,6 @@ export default function QuizScreen() {
         const qs = generateQuiz(
           quizMode,
           QUESTIONS_PER_SESSION,
-          settings.difficulty,
           avoid,
           scope,
           { strict: settings.strictDistractors },

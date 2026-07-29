@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
 import { Card } from "@/src/components/Card";
 import { StatChip } from "@/src/components/Common";
@@ -40,6 +41,7 @@ export default function Home() {
   const [agg, setAgg] = useState<AggregateStats | null>(null);
   const [last, setLast] = useState<SessionResult | null>(null);
   const [inProgress, setInProgress] = useState<InProgressSession | null>(null);
+  const tabBarHeight = useBottomTabBarHeight();
 
   useFocusEffect(
     useCallback(() => {
@@ -66,7 +68,7 @@ export default function Home() {
     >
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={[styles.scroll, { paddingBottom: 24 }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarHeight + 24 }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Greeting */}
