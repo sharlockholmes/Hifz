@@ -81,7 +81,7 @@ Every quiz mode & the Exam respect the user's selected memorization range. 9 kin
 - **Text encoding**: Tanzil Uthmani base, re-encoded to match KFGQPC font conventions:
   - U+0652 (Tanzil sukun) → U+06E1 (KFGQPC khah-head sukun glyph)
   - U+06DF (Tanzil silent-letter rounded zero) → U+0652 (KFGQPC circle glyph)
-- **Waqf marks**: 100% synchronized with official KFGQPC hafsData_v18 (all 6236 ayahs waqf-identical; verified programmatically). Waqf marks are now attached directly to their word (KFGQPC convention, no standalone space-separated tokens).
+- **Waqf marks**: 100% synchronized with official KFGQPC hafsData_v18 (all 6236 ayahs waqf-identical; verified programmatically). Each waqf mark is preceded by a NO-BREAK SPACE (U+00A0): the font's GSUB then substitutes the standalone elevated waqf glyph (gids 240-246) which sits above the gap exactly like the printed mushaf. Directly-attached marks anchor low and OVERLAP the letters — never remove the NBSP.
 - **Rendering**: `ArabicText` draws each string as ONE unbroken shaped run. The old annotation-shrinking tokenizer was REMOVED — it detached combining marks and produced phantom dotted-circle "stop marks". NEVER re-introduce per-character run splitting. The HAFS font draws waqf/small marks at mushaf sizes natively.
 - **Full-Quran shaping scan**: all 6236 ayahs shape with zero .notdef / dotted-circle glyphs (uharfbuzz + the bundled TTF).
 - Reference data for future work: KFGQPC hafsData_v18.json (github thetruetruth/quran-data-kfgqpc).
