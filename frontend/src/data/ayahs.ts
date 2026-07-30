@@ -131,15 +131,20 @@ export function juzsForPageRange(start: number, end: number): number[] {
 }
 
 // ---- Basmala detection ----
-// In the alquran.cloud Uthmani dataset only Fatiha 1:1 IS the Basmala —
-// for all other surahs the Basmala is not a separate ayah. Even so, we
-// detect by content so we're safe against future dataset changes.
-function stripHarakat(text: string): string {
-  return text.replace(/[\u064B-\u065F\u0670]/g, "");
+// In the official KFGQPC hafs dataset only Fatiha 1:1 IS the Basmala —
+// other surahs' first ayahs do NOT embed it (the printed Basmala header is
+// not part of the ayah). We still detect by content so we're safe against
+// future dataset changes. Detection is encoding-robust: strips harakat AND
+// the small-mark range (U+06D6–U+06ED, e.g. the KFGQPC ۡ sukun) and folds
+// alef-wasla (ٱ) to plain alef before comparing.
+function skeleton(text: string): string {
+  return text
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
+    .replace(/\u0671/g, "\u0627");
 }
 
 export function isBasmala(text: string): boolean {
-  const c = stripHarakat(text);
+  const c = skeleton(text);
   return c.startsWith("بسم") && c.includes("الله") && c.includes("الرحم");
 }
 

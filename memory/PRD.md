@@ -77,11 +77,11 @@ Every quiz mode & the Exam respect the user's selected memorization range. 9 kin
 - **Daily Streak + Hatim Goal Tracker**: gamified 30-day streak system that nudges daily practice; perfect engagement driver and natural pathway to premium/paid hatim plans in the future.
 
 ## Quran Text & Font Pipeline (updated June 2026)
-- **Font**: Official KFGQPC HAFS Uthmanic Script (`assets/fonts/UthmanicHafs1Ver18.ttf`, 237 KB). Replaced Amiri Quran. Loaded via `use-quran-font.ts` (`QURAN_FONT = "UthmanicHafs"`).
-- **Text encoding**: Tanzil Uthmani base, re-encoded to match KFGQPC font conventions:
-  - U+0652 (Tanzil sukun) → U+06E1 (KFGQPC khah-head sukun glyph)
-  - U+06DF (Tanzil silent-letter rounded zero) → U+0652 (KFGQPC circle glyph)
-- **Waqf marks**: 100% synchronized with official KFGQPC hafsData_v18 (all 6236 ayahs waqf-identical; verified programmatically). Each waqf mark is preceded by a NO-BREAK SPACE (U+00A0): the font's GSUB then substitutes the standalone elevated waqf glyph (gids 240-246) which sits above the gap exactly like the printed mushaf. Directly-attached marks anchor low and OVERLAP the letters — never remove the NBSP.
+- **Font**: Official KFGQPC HAFS Uthmanic Script (`assets/fonts/UthmanicHafs1Ver18.ttf`, 237 KB). Loaded via `use-quran-font.ts` (`QURAN_FONT = "UthmanicHafs"`).
+- **Text data**: quran.json `t` fields are the OFFICIAL KFGQPC hafsData_v18 aya_text VERBATIM (trailing ayah-number digits stripped). ZERO character conversions — the font and text come from the same authority, so waqf placement, sukun (U+06E1), silent-zero (U+0652), tanween variants (U+0657/U+0656 etc.) all render as designed. NEVER apply Unicode transforms to this text.
+- **j/p fields**: KFGQPC jozz/page values (authoritative Madinah Mushaf; 56 page + 2 juz boundary corrections vs the old alquran.cloud values).
+- **Basmala**: NOT embedded in surah-first ayahs (official convention; only 1:1 IS the basmala). `isBasmala()` in ayahs.ts is encoding-robust (folds ٱ→ا, strips U+06D6–U+06ED) and correctly excludes exactly 1:1 from question pools.
+- Waqf marks are attached directly to their word (official encoding) — renders correctly in the Chromium pipeline. The earlier NBSP workaround was only needed for the removed RN <Text> pipeline.
 - **Rendering pipeline (June 2026, "Hıfz Pro" redesign)**:
   - `QuranTextRender` (src/components/arabic/QuranTextRender.tsx) — NATIVE: Chromium WebView per verse display; KFGQPC font embedded as base64 data URI (`hafs-font-base64.ts`, generated file); strict CSP `default-src 'none'` → zero network; transparent bg, no scroll, pointerEvents none (touches pass to parent Touchable); auto-height via postMessage after `document.fonts.ready`.
   - `QuranTextRender.web.tsx` — WEB: delegates to Text-based `ArabicText` (browser is already Chromium).
