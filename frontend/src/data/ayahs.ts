@@ -48,17 +48,9 @@ interface RawData {
 const raw = quranData as RawData;
 
 // We keep the FULL Quran text including waqf markers, end-of-ayah signs and
-// other recitation annotations. They are rendered at a smaller inline size
-// by the QuranText component so they look like the small superscript marks
-// in a printed Mushaf instead of full-size letters.
-//
-// Annotation characters live in two Unicode ranges:
-//   • U+0610-U+061A — honorifics (sallallahu alayhi wa sallam etc.)
-//   • U+06D6-U+06ED — small-high marks (waqf jīm/mīm/lā/ṣ, end-of-ayah,
-//     start of rub el hizb, small-high noon/yeh/zero/seen, etc.)
-// Exported so the renderer can split the text reliably.
-export const ANNOTATION_CHAR_RE = /[\u0610-\u061A\u06D6-\u06ED]/;
-export const ANNOTATION_RUN_RE = /[\u0610-\u061A\u06D6-\u06ED]+/g;
+// other recitation annotations. The KFGQPC HAFS font renders these small
+// superscript marks at mushaf-correct sizes natively, so ArabicText draws
+// each string as one unbroken shaped run — no annotation splitting.
 
 export const SURAHS: Surah[] = raw.surahs.map((s) => ({
   number: s.number,

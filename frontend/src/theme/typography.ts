@@ -19,10 +19,6 @@ export interface ArabicVariantTokens {
   baseSize: number;
   /** Line-height multiplier applied to baseSize AFTER user scale. */
   lineHeightMultiplier: number;
-  /** Annotation (waqf, small-high marks) relative size vs baseSize. */
-  annotationScale: number;
-  /** Minimum annotation size in px so tiny devices stay legible. */
-  minAnnotationSize: number;
   /** Extra vertical padding above the text run. */
   paddingTop: number;
   /** Extra vertical padding below the text run. */
@@ -34,8 +30,6 @@ export const ARABIC_VARIANTS: Record<ArabicVariant, ArabicVariantTokens> = {
   ayah: {
     baseSize: 36,
     lineHeightMultiplier: 2.4,
-    annotationScale: 0.55,
-    minAnnotationSize: 12,
     paddingTop: 8,
     paddingBottom: 6,
   },
@@ -43,8 +37,6 @@ export const ARABIC_VARIANTS: Record<ArabicVariant, ArabicVariantTokens> = {
   option: {
     baseSize: 26,
     lineHeightMultiplier: 2.15,
-    annotationScale: 0.58,
-    minAnnotationSize: 11,
     paddingTop: 6,
     paddingBottom: 4,
   },
@@ -52,8 +44,6 @@ export const ARABIC_VARIANTS: Record<ArabicVariant, ArabicVariantTokens> = {
   inline: {
     baseSize: 18,
     lineHeightMultiplier: 2.0,
-    annotationScale: 0.6,
-    minAnnotationSize: 10,
     paddingTop: 0,
     paddingBottom: 0,
   },
@@ -61,16 +51,13 @@ export const ARABIC_VARIANTS: Record<ArabicVariant, ArabicVariantTokens> = {
   "page-preview": {
     baseSize: 22,
     lineHeightMultiplier: 2.1,
-    annotationScale: 0.58,
-    minAnnotationSize: 10,
     paddingTop: 4,
     paddingBottom: 2,
   },
 };
 
-export function scaleVariant(v: ArabicVariantTokens, userScale: number): { fontSize: number; lineHeight: number; annotationSize: number } {
+export function scaleVariant(v: ArabicVariantTokens, userScale: number): { fontSize: number; lineHeight: number } {
   const fontSize = Math.round(v.baseSize * userScale);
   const lineHeight = Math.round(fontSize * v.lineHeightMultiplier);
-  const annotationSize = Math.max(v.minAnnotationSize, Math.round(fontSize * v.annotationScale));
-  return { fontSize, lineHeight, annotationSize };
+  return { fontSize, lineHeight };
 }

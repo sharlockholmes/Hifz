@@ -4,23 +4,25 @@
  * The **single** component used everywhere Arabic text is rendered in the
  * app. It handles:
  *
- *   • Mushaf-correct waqf annotation shrinking (U+0610–U+061A, U+06D6–U+06ED)
  *   • RTL direction + KFGQPC HAFS Uthmanic font by default
  *   • Consistent baseline / line-height across the app via typography tokens
  *   • Future font selection (Uthmani ↔ Naskh) via ArabicFontContext
- *   • Memoized token splitting so long ayahs don't re-parse on every render
  *   • Android quirks: `includeFontPadding:false`, `allowFontScaling:false`
  *
- * NEVER render raw Arabic strings with a plain `<Text fontFamily={QURAN_FONT}>`.
- * Always go through `<ArabicText variant="...">`, or diacritic collisions
- * and waqf-mark overflow will silently regress.
+ * The text is rendered as ONE unbroken run. The KFGQPC HAFS font draws
+ * waqf marks and small-high annotation glyphs at mushaf-correct sizes
+ * natively (they are designed into the font by the Qur'an Printing
+ * Complex), so no manual shrinking is needed. Splitting the string into
+ * nested <Text> runs — as the old Amiri-era annotation shrinker did —
+ * detaches combining marks (e.g. U+06DF ۟) from their base letters, and
+ * the shaper then renders an orphaned dotted-circle "phantom stop mark".
+ * NEVER re-introduce per-character run splitting here.
  */
 
-import { memo, useMemo } from "react";
+import { memo } from "react";
 import { StyleProp, Text, TextStyle } from "react-native";
 
 import { useArabicFont } from "@/src/context/ArabicFontContext";
-import { ANNOTATION_RUN_RE } from "@/src/data/ayahs";
 import { ARABIC_VARIANTS, ArabicVariant, scaleVariant } from "@/src/theme/typography";
 
 interface ArabicTextProps {
@@ -36,29 +38,6 @@ interface ArabicTextProps {
   testID?: string;
 }
 
-interface Segment {
-  text: string;
-  small: boolean;
-}
-
-/**
- * Split a string into runs of normal glyphs vs annotation glyphs.
- * Pure, cheap, memoised at the component level.
- */
-function tokenizeAnnotations(input: string): Segment[] {
-  const out: Segment[] = [];
-  const re = new RegExp(ANNOTATION_RUN_RE.source, "g");
-  let last = 0;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(input)) !== null) {
-    if (m.index > last) out.push({ text: input.slice(last, m.index), small: false });
-    out.push({ text: m[0], small: true });
-    last = m.index + m[0].length;
-  }
-  if (last < input.length) out.push({ text: input.slice(last), small: false });
-  return out;
-}
-
 function ArabicTextImpl({
   children,
   variant = "ayah",
@@ -71,11 +50,7 @@ function ArabicTextImpl({
 }: ArabicTextProps) {
   const font = useArabicFont();
   const tokens = ARABIC_VARIANTS[variant];
-  const { fontSize, lineHeight, annotationSize } = useMemo(
-    () => scaleVariant(tokens, scale),
-    [tokens, scale],
-  );
-  const segments = useMemo(() => tokenizeAnnotations(children), [children]);
+  const { fontSize, lineHeight } = scaleVariant(tokens, scale);
 
   const align: TextStyle["textAlign"] = textAlign ?? (variant === "option" ? "right" : "center");
 
@@ -100,29 +75,11 @@ function ArabicTextImpl({
         style,
       ]}
     >
-      {segments.map((s, i) => (
-        <Text
-          key={i}
-          allowFontScaling={false}
-          style={
-            s.small
-              ? {
-                  fontFamily: font.active.fontFamily,
-                  fontSize: annotationSize,
-                  lineHeight,
-                  color,
-                  includeFontPadding: false,
-                }
-              : undefined
-          }
-        >
-          {s.text}
-        </Text>
-      ))}
+      {children}
     </Text>
   );
 }
 
-// Memoised so option-heavy screens (4+ Arabic buttons) don't re-tokenize
+// Memoised so option-heavy screens (4+ Arabic buttons) don't re-render
 // unchanged strings on every parent re-render.
 export const ArabicText = memo(ArabicTextImpl);
