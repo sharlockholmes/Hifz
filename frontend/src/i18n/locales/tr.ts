@@ -315,17 +315,17 @@ export const tr = {
       desc: "Ayetin cüzünü belirle",
     },
     continue: {
-      title: "Ayet Devam Ettirme",
+      title: "Ayet Tamamlama",
       short: "Ayet Devamı",
       desc: "Ayetin devamını seç",
     },
     previous: {
-      title: "Önceki Ayet",
+      title: "Önceki Ayet Bulma",
       short: "Önceki Ayet",
       desc: "Ayetin öncesini bul",
     },
     next: {
-      title: "Sonraki Ayet",
+      title: "Sonraki Ayet Bulma",
       short: "Sonraki Ayet",
       desc: "Ayetin devamını bul",
     },
