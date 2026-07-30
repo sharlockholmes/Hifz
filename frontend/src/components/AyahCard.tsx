@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 
-import { ArabicText } from "@/src/components/arabic/ArabicText";
+import { QuranTextRender } from "@/src/components/arabic/QuranTextRender";
 import { useTheme } from "@/src/context/ThemeContext";
 
 interface AyahCardProps {
@@ -13,12 +13,10 @@ interface AyahCardProps {
 /**
  * Mushaf-style ayah display.
  *
- * All Arabic typography decisions live in the central `ArabicText` component
- * (see `src/components/arabic/ArabicText.tsx`) and its typography tokens
- * (`src/theme/typography.ts`). This card is intentionally a thin visual
- * shell around it — the Amiri Quran font, waqf-mark shrinking, RTL,
- * line-height and Android quirks are all handled centrally so every
- * screen that renders Arabic behaves identically.
+ * Verse text renders through `QuranTextRender` — a Chromium (WebView)
+ * pipeline on native for full KFGQPC OpenType fidelity, and the Text-based
+ * ArabicText engine on web (already Chromium). Typography tokens live in
+ * `src/theme/typography.ts`; this card is intentionally a thin visual shell.
  */
 export function AyahCard({ arabic, caption, testID, fontScale = 1 }: AyahCardProps) {
   const { colors } = useTheme();
@@ -37,9 +35,9 @@ export function AyahCard({ arabic, caption, testID, fontScale = 1 }: AyahCardPro
       {caption ? (
         <Text style={[styles.caption, { color: colors.textSecondary }]}>{caption}</Text>
       ) : null}
-      <ArabicText variant="ayah" scale={fontScale} color={colors.textPrimary}>
+      <QuranTextRender variant="ayah" scale={fontScale} color={colors.textPrimary}>
         {arabic}
-      </ArabicText>
+      </QuranTextRender>
     </View>
   );
 }

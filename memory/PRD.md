@@ -82,7 +82,11 @@ Every quiz mode & the Exam respect the user's selected memorization range. 9 kin
   - U+0652 (Tanzil sukun) → U+06E1 (KFGQPC khah-head sukun glyph)
   - U+06DF (Tanzil silent-letter rounded zero) → U+0652 (KFGQPC circle glyph)
 - **Waqf marks**: 100% synchronized with official KFGQPC hafsData_v18 (all 6236 ayahs waqf-identical; verified programmatically). Each waqf mark is preceded by a NO-BREAK SPACE (U+00A0): the font's GSUB then substitutes the standalone elevated waqf glyph (gids 240-246) which sits above the gap exactly like the printed mushaf. Directly-attached marks anchor low and OVERLAP the letters — never remove the NBSP.
-- **Rendering**: `ArabicText` draws each string as ONE unbroken shaped run. The old annotation-shrinking tokenizer was REMOVED — it detached combining marks and produced phantom dotted-circle "stop marks". NEVER re-introduce per-character run splitting. The HAFS font draws waqf/small marks at mushaf sizes natively.
+- **Rendering pipeline (June 2026, "Hıfz Pro" redesign)**:
+  - `QuranTextRender` (src/components/arabic/QuranTextRender.tsx) — NATIVE: Chromium WebView per verse display; KFGQPC font embedded as base64 data URI (`hafs-font-base64.ts`, generated file); strict CSP `default-src 'none'` → zero network; transparent bg, no scroll, pointerEvents none (touches pass to parent Touchable); auto-height via postMessage after `document.fonts.ready`.
+  - `QuranTextRender.web.tsx` — WEB: delegates to Text-based `ArabicText` (browser is already Chromium).
+  - Used ONLY by `AyahCard` (variant "ayah") and `OptionButton` Arabic path (variant "option"). All other text keeps RN <Text>.
+  - `ArabicText` draws ONE unbroken shaped run — never re-introduce per-character run splitting (causes orphaned dotted-circle marks).
 - **Full-Quran shaping scan**: all 6236 ayahs shape with zero .notdef / dotted-circle glyphs (uharfbuzz + the bundled TTF).
 - Reference data for future work: KFGQPC hafsData_v18.json (github thetruetruth/quran-data-kfgqpc).
 

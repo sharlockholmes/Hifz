@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
-import { ArabicText } from "@/src/components/arabic/ArabicText";
+import { QuranTextRender } from "@/src/components/arabic/QuranTextRender";
 import { useTheme } from "@/src/context/ThemeContext";
 
 interface OptionButtonProps {
@@ -76,14 +76,14 @@ export function OptionButton({
       </View>
       {arabic ? (
         <View style={styles.arabicWrap}>
-          <ArabicText
+          <QuranTextRender
             variant="option"
             scale={fontScale}
             color={colors.textPrimary}
             numberOfLines={3}
           >
             {label}
-          </ArabicText>
+          </QuranTextRender>
         </View>
       ) : (
         <Text
