@@ -320,12 +320,12 @@ export const tr = {
       desc: "Ayetin devamını seç",
     },
     previous: {
-      title: "Önceki Ayet Bulma",
+      title: "Önceki Ayeti Bulma",
       short: "Önceki Ayet",
       desc: "Ayetin öncesini bul",
     },
     next: {
-      title: "Sonraki Ayet Bulma",
+      title: "Sonraki Ayeti Bulma",
       short: "Sonraki Ayet",
       desc: "Ayetin devamını bul",
     },
