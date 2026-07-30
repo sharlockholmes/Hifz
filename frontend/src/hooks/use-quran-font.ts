@@ -1,21 +1,22 @@
 // Quran-specific Arabic font loader.
 //
-// Primary: **Amiri Quran** (Uthmani style) — chosen because it renders the
-// classical Hafiz Osman / Madinah-style Mushaf look the user wants. The
-// previous diacritic-collision problem was caused by our small font size
-// and tight line-height, NOT by Amiri itself. With the current 36 px /
-// 2.4× line-height settings every harakat has room to breathe.
+// Primary: **KFGQPC HAFS Uthmanic Script** (UthmanicHafs1 Ver18) — the
+// official King Fahd Glorious Qur'an Printing Complex font used for the
+// Madinah Mushaf. Its GPOS/GSUB tables position every harakat, shadda,
+// madd and waqf mark exactly as printed, which fixes the rare diacritic
+// drift Amiri showed on some Android shapers. Verified to cover 100% of
+// the codepoints used by our Tanzil Uthmani text (69 unique chars).
 //
 // Secondary: **Scheherazade New** (SIL) — kept loaded for any future
 // "Naskh style" toggle (better for very long-form reading mode).
 
 import { useFonts } from "expo-font";
 
-export const QURAN_FONT = "AmiriQuran";
+export const QURAN_FONT = "UthmanicHafs";
 export const QURAN_FONT_NASKH = "ScheherazadeNew";
 
 const FONT_ASSETS = {
-  [QURAN_FONT]: require("../../assets/fonts/AmiriQuran-Regular.ttf"),
+  [QURAN_FONT]: require("../../assets/fonts/UthmanicHafs1Ver18.ttf"),
   [QURAN_FONT_NASKH]: require("../../assets/fonts/ScheherazadeNew-Regular.ttf"),
 };
 

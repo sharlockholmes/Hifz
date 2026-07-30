@@ -5,7 +5,7 @@
  * app. It handles:
  *
  *   • Mushaf-correct waqf annotation shrinking (U+0610–U+061A, U+06D6–U+06ED)
- *   • RTL direction + Amiri Quran font by default
+ *   • RTL direction + KFGQPC HAFS Uthmanic font by default
  *   • Consistent baseline / line-height across the app via typography tokens
  *   • Future font selection (Uthmani ↔ Naskh) via ArabicFontContext
  *   • Memoized token splitting so long ayahs don't re-parse on every render

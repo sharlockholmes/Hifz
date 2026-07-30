@@ -2,10 +2,11 @@
  * Arabic Font Context
  * ───────────────────
  * Provides the currently-active Arabic font family to every ArabicText
- * consumer. Today the app is locked to Amiri Quran (Uthmani style), but
- * the API is designed for a future user-facing toggle between:
+ * consumer. Today the app is locked to KFGQPC HAFS Uthmanic Script (the
+ * official Madinah Mushaf font), but the API is designed for a future
+ * user-facing toggle between:
  *
- *   • Uthmani (Amiri Quran)           — default, Madinah Mushaf look
+ *   • Uthmani (KFGQPC HAFS)           — default, Madinah Mushaf look
  *   • Naskh (Scheherazade New / SIL)  — easier long-form reading
  *   • IndoPak                         — future, requires new font asset
  *
@@ -30,7 +31,7 @@ const FONT_DESCRIPTORS: Record<ArabicFontKey, ArabicFontDescriptor> = {
   uthmani: {
     key: "uthmani",
     fontFamily: QURAN_FONT,
-    displayName: "Uthmani (Madinah Mushafi)",
+    displayName: "Uthmani (KFGQPC Medine Mushafı)",
   },
   naskh: {
     key: "naskh",
