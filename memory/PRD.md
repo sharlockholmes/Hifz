@@ -75,3 +75,16 @@ Every quiz mode & the Exam respect the user's selected memorization range. 9 kin
 
 ## Smart Business Enhancement Idea
 - **Daily Streak + Hatim Goal Tracker**: gamified 30-day streak system that nudges daily practice; perfect engagement driver and natural pathway to premium/paid hatim plans in the future.
+
+## Quran Text & Font Pipeline (updated June 2026)
+- **Font**: Official KFGQPC HAFS Uthmanic Script (`assets/fonts/UthmanicHafs1Ver18.ttf`, 237 KB). Replaced Amiri Quran. Loaded via `use-quran-font.ts` (`QURAN_FONT = "UthmanicHafs"`).
+- **Text encoding**: Tanzil Uthmani base, re-encoded to match KFGQPC font conventions:
+  - U+0652 (Tanzil sukun) → U+06E1 (KFGQPC khah-head sukun glyph)
+  - U+06DF (Tanzil silent-letter rounded zero) → U+0652 (KFGQPC circle glyph)
+- **Waqf marks**: 100% synchronized with official KFGQPC hafsData_v18 (all 6236 ayahs waqf-identical; verified programmatically). Waqf marks are now attached directly to their word (KFGQPC convention, no standalone space-separated tokens).
+- **Rendering**: `ArabicText` draws each string as ONE unbroken shaped run. The old annotation-shrinking tokenizer was REMOVED — it detached combining marks and produced phantom dotted-circle "stop marks". NEVER re-introduce per-character run splitting. The HAFS font draws waqf/small marks at mushaf sizes natively.
+- **Full-Quran shaping scan**: all 6236 ayahs shape with zero .notdef / dotted-circle glyphs (uharfbuzz + the bundled TTF).
+- Reference data for future work: KFGQPC hafsData_v18.json (github thetruetruth/quran-data-kfgqpc).
+
+## Study Mode Display Names (current)
+Sayfa Başı Bulma, Sayfa Sonu Bulma, Sure Bulma, Cüz Bulma, Ayet Tamamlama, Önceki Ayeti Bulma, Sonraki Ayeti Bulma (titles in src/i18n/locales/tr.ts).
