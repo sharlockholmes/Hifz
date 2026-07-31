@@ -22,7 +22,7 @@
         "backgroundColor": "#0D1614"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.emergent.hafizexam.hczom7",
+      "package": "com.gulstudios.hifz",
       "versionCode": 1,
       "permissions": [
         "android.permission.POST_NOTIFICATIONS",
