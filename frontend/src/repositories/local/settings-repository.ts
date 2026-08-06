@@ -35,7 +35,7 @@ const LEGACY_DONUS_MODU = "donus_modu";
  */
 function migrateRange(raw: unknown): MemorizationRange {
   if (!raw || typeof raw !== "object") return DEFAULT_MEMORIZATION_RANGE;
-  const r = raw as Partial<MemorizationRange> & { kind?: string };
+  const r = raw as Omit<Partial<MemorizationRange>, "kind"> & { kind?: string };
   let kind: MemorizationRangeKind = "all";
   if (r.kind && VALID_KINDS.includes(r.kind as MemorizationRangeKind)) {
     kind = r.kind as MemorizationRangeKind;

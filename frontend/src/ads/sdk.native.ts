@@ -17,8 +17,9 @@ export function getAdsSdk(): any | null {
   if (attempted) return sdkModule;
   attempted = true;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    sdkModule = require("react-native-google-mobile-ads");
+    // The first public build intentionally contains no advertising SDK.
+    // Keep this feature-gated adapter inert until AdMob is explicitly added.
+    sdkModule = null;
   } catch (err) {
     // Native module not linked (e.g. running in Expo Go despite the
     // guard). Fail silently — no ads will be shown, app keeps working.
