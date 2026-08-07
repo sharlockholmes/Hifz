@@ -80,6 +80,7 @@ export function OptionButton({
             variant="option"
             scale={fontScale}
             color={colors.textPrimary}
+            backgroundColor={colors.surface}
             numberOfLines={3}
           >
             {label}

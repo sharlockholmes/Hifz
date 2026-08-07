@@ -24,7 +24,7 @@ export function Card({ children, style, highlighted, variant = "flat", testID }:
   const isDark = mode === "dark";
   const isElevated = variant === "elevated";
 
-  const bg = isElevated ? colors.surfaceElevated : colors.surface;
+  const bg = isElevated ? colors.surfaceElevated : colors.card;
   const borderColor = highlighted
     ? colors.secondary
     : isElevated

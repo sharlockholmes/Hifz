@@ -176,7 +176,7 @@ export function SurahMultiSelect({
                       },
                     ]}
                   >
-                    {isSelected ? <Ionicons name="checkmark" size={15} color="#fff" /> : null}
+                    {isSelected ? <Ionicons name="checkmark" size={15} color={colors.textOnPrimary} /> : null}
                   </View>
                 </TouchableOpacity>
               );

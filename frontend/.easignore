@@ -1,0 +1,38 @@
+# Files excluded from the archive uploaded to EAS Build.
+# EAS installs dependencies and creates Metro caches on its own build servers.
+
+# dependencies
+node_modules/
+
+# Expo / Metro local state
+.expo/
+.metro-cache/
+.metro-health-check*
+dist/
+web-build/
+expo-env.d.ts
+
+# Native build artifacts and signing files
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# debug logs
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# local machine and environment files
+.DS_Store
+*.pem
+.env*.local
+
+# TypeScript artifacts
+*.tsbuildinfo
+
+# Template-only local directory
+app-example/

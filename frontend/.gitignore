@@ -20,11 +20,13 @@ expo-env.d.ts
 
 # Metro
 .metro-health-check*
+.metro-cache/
 
 # debug
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+.eas-development-build.*.log
 
 # macOS
 .DS_Store

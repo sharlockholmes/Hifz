@@ -2,7 +2,7 @@
  * QuranTextRender — web implementation.
  *
  * The web build already renders through Chromium/HarfBuzz, which applies
- * the KFGQPC HAFS OpenType tables correctly, so a WebView indirection
+ * Scheherazade New OpenType tables correctly, so a WebView indirection
  * would add cost without improving typography. We simply delegate to the
  * Text-based ArabicText engine.
  */
@@ -15,6 +15,7 @@ interface QuranTextRenderProps {
   variant?: ArabicVariant;
   scale?: number;
   color?: string;
+  backgroundColor?: string;
   textAlign?: "center" | "right" | "left";
   numberOfLines?: number;
   testID?: string;

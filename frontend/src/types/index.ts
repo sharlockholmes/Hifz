@@ -116,8 +116,12 @@ export const DEFAULT_REVISION_CYCLE: RevisionCycleState = {
   completions: {},
 };
 
+export type DarkThemeStyle = "hifz-green" | "obsidian" | "midnight";
+
 export interface AppSettings {
   themeMode: "system" | "light" | "dark";
+  /** Selected dark palette. Kept separately from light/dark mode for future styles. */
+  darkThemeStyle: DarkThemeStyle;
   fontScale: number;
   soundEnabled: boolean;
   memorizationRange: MemorizationRange;
@@ -126,7 +130,7 @@ export interface AppSettings {
    *  range too. When false (default), distractors can be pulled from
    *  the entire Quran so the four options are always distinct. */
   strictDistractors: boolean;
-  /** Local reminder ("Hafızlığı Hatırlat") — off by default, no
+  /** Local reminder ("Tekrarı Hatırlat") — off by default, no
    *  permission requested until the user explicitly enables it. */
   reminder: {
     enabled: boolean;
@@ -140,6 +144,7 @@ export interface AppSettings {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   themeMode: "system",
+  darkThemeStyle: "hifz-green",
   fontScale: 1,
   soundEnabled: true,
   memorizationRange: DEFAULT_MEMORIZATION_RANGE,
@@ -147,7 +152,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   strictDistractors: false,
   reminder: {
     enabled: false,
-    weekdays: [1, 2, 3, 4, 5, 6, 7],
+    weekdays: [],
     hour: 20,
     minute: 0,
   },

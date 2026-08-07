@@ -13,7 +13,9 @@ interface StatChipProps {
 
 export function StatChip({ icon, label, value, accent = "primary", testID }: StatChipProps) {
   const { colors, mode } = useTheme();
-  const tone = accent === "gold" ? colors.secondary : colors.primary;
+  const tone = accent === "gold"
+    ? mode === "light" ? colors.secondary : colors.info
+    : mode === "light" ? colors.primary : colors.success;
   return (
     <View
       testID={testID}

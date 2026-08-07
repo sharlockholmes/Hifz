@@ -35,7 +35,8 @@ export const REMINDER_MESSAGES: readonly string[] = [
   "Bir tek ayet bile önemli bir başlangıçtır.",
 ];
 
-const REMINDER_TITLE = "Hafızlık Sınav Hazırlık";
+const REMINDER_TITLE = "Hıfz";
+export const REMINDER_CHANNEL_ID = "hifz-reminders";
 
 // ─── Types exported to UI ───────────────────────────────────────────
 export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7; // 1=Mon … 7=Sun (ISO)
@@ -51,7 +52,7 @@ export interface ReminderSettings {
 
 export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
   enabled: false,
-  weekdays: [1, 2, 3, 4, 5, 6, 7], // every day by default when enabled
+  weekdays: [], // user explicitly chooses reminder days
   hour: 20,
   minute: 0,
 };
@@ -60,13 +61,26 @@ export type PermissionOutcome =
   | { status: "granted" }
   | { status: "denied"; canAskAgain: boolean };
 
+// Settings can change quickly while the user taps several weekdays. Serializing
+// changes guarantees that an older schedule cannot finish after the newer one.
+let schedulingQueue: Promise<void> = Promise.resolve();
+
+function queueReminderTask<T>(task: () => Promise<T>): Promise<T> {
+  const result = schedulingQueue.then(task, task);
+  schedulingQueue = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
+
 // ─── Notification handler (foreground behaviour) ────────────────────
 // Configured once at module load — safe because notifications are only
 // SCHEDULED when the user opts in.
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
-    shouldPlaySound: false, // "sessizce sistem bildirimleri arasına düşsün"
+    shouldPlaySound: true,
     shouldSetBadge: false,
     shouldShowBanner: true,
     shouldShowList: true,
@@ -95,7 +109,7 @@ export async function requestReminderPermission(): Promise<PermissionOutcome> {
       ios: {
         allowAlert: true,
         allowBadge: false,
-        allowSound: false,
+        allowSound: true,
       },
     });
     if (result.status === "granted") return { status: "granted" };
@@ -112,15 +126,24 @@ export function openSystemSettings() {
 }
 
 // ─── Android channel (idempotent) ───────────────────────────────────
-async function ensureAndroidChannel() {
+export async function ensureAndroidChannel() {
   if (Platform.OS !== "android") return;
   try {
-    await Notifications.setNotificationChannelAsync("hifz-reminders", {
-      name: "Hafızlık Hatırlatıcıları",
-      importance: Notifications.AndroidImportance.DEFAULT,
+    const existing = await Notifications.getNotificationChannelAsync(REMINDER_CHANNEL_ID);
+    // Android freezes a channel's importance and sound after it is created.
+    // Migrate only the known legacy, silent Hıfz channel; do not override a
+    // user's later choice in the new channel's system settings.
+    if (existing?.name === "Hafızlık Hatırlatıcıları") {
+      await Notifications.deleteNotificationChannelAsync(REMINDER_CHANNEL_ID);
+    }
+    await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
+      name: "Hıfz Hatırlatmaları",
+      importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
+      enableVibrate: true,
+      enableLights: true,
       lightColor: "#22A15E",
-      sound: null, // silent — user asked "sessizce"
+      sound: "default",
     });
   } catch {
     /* ignore */
@@ -132,8 +155,17 @@ async function ensureAndroidChannel() {
  * Cancels every previously-scheduled reminder. Safe to call any time.
  */
 export async function cancelAllReminders(): Promise<void> {
+  return queueReminderTask(cancelScheduledHifzReminders);
+}
+
+async function cancelScheduledHifzReminders(): Promise<void> {
   try {
-    await Notifications.cancelAllScheduledNotificationsAsync();
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(
+      scheduled
+        .filter((notification) => notification.content?.data?.kind === "hifz-reminder")
+        .map((notification) => Notifications.cancelScheduledNotificationAsync(notification.identifier)),
+    );
   } catch {
     /* module unavailable — no-op */
   }
@@ -151,31 +183,39 @@ export async function cancelAllReminders(): Promise<void> {
 export async function applyReminderSettings(
   settings: ReminderSettings,
 ): Promise<number> {
-  await cancelAllReminders();
-  if (!settings.enabled || settings.weekdays.length === 0) return 0;
+  const snapshot: ReminderSettings = {
+    enabled: settings.enabled,
+    weekdays: normalizeWeekdays(settings.weekdays),
+    hour: settings.hour,
+    minute: settings.minute,
+  };
+  return queueReminderTask(() => applyReminderSettingsNow(snapshot));
+}
+
+async function applyReminderSettingsNow(settings: ReminderSettings): Promise<number> {
+  await cancelScheduledHifzReminders();
+  const weekdays = settings.weekdays;
+  if (!settings.enabled || weekdays.length === 0) return 0;
 
   await ensureAndroidChannel();
 
-  // Expo's weekly trigger uses `weekday: 1..7` where 1=Sun, 7=Sat.
-  // Our ISO convention is 1=Mon..7=Sun — convert here.
-  const isoToExpo = (iso: Weekday): number => (iso === 7 ? 1 : iso + 1);
-
   let scheduled = 0;
-  for (const weekday of settings.weekdays) {
+  for (const weekday of weekdays) {
     try {
       await Notifications.scheduleNotificationAsync({
         content: {
           title: REMINDER_TITLE,
           body: pickRandomMessage(),
-          sound: false,
+          sound: "default",
+          priority: Notifications.AndroidNotificationPriority.HIGH,
           data: { kind: "hifz-reminder" },
         },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
-          weekday: isoToExpo(weekday),
+          weekday: isoWeekdayToExpo(weekday),
           hour: settings.hour,
           minute: settings.minute,
-          channelId: "hifz-reminders",
+          channelId: REMINDER_CHANNEL_ID,
         },
       });
       scheduled += 1;
@@ -184,6 +224,18 @@ export async function applyReminderSettings(
     }
   }
   return scheduled;
+}
+
+/** Maps the app's ISO weekdays (Mon=1 … Sun=7) to Expo (Sun=1 … Sat=7). */
+export function isoWeekdayToExpo(iso: Weekday): number {
+  return iso === 7 ? 1 : iso + 1;
+}
+
+/** Rejects invalid values and makes duplicated persisted weekdays harmless. */
+export function normalizeWeekdays(weekdays: readonly number[]): Weekday[] {
+  return [...new Set(weekdays.filter((weekday): weekday is Weekday => weekday >= 1 && weekday <= 7))].sort(
+    (a, b) => a - b,
+  );
 }
 
 /**

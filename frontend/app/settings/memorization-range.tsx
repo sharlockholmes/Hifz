@@ -129,7 +129,7 @@ export default function MemorizationRangeScreen() {
               { backgroundColor: active ? colors.primary : colors.surfaceSecondary },
             ]}
           >
-            <Ionicons name={opt.icon} size={18} color={active ? "#fff" : colors.textPrimary} />
+            <Ionicons name={opt.icon} size={18} color={active ? colors.textOnPrimary : colors.textPrimary} />
           </View>
           <View style={styles.kindBody}>
             <Text style={[styles.kindTitle, { color: colors.textPrimary }]}>{t(opt.titleKey as never)}</Text>

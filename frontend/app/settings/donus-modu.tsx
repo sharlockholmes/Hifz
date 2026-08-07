@@ -28,6 +28,7 @@ import { ScreenHeader } from "@/src/components/Common";
 import { RevisionGrid } from "@/src/components/settings/RevisionGrid";
 import { SettingSection } from "@/src/components/settings/SettingRow";
 import { useTheme } from "@/src/context/ThemeContext";
+import { RESPONSIVE_SCREEN_CONTENT } from "@/src/theme/layout";
 import { TOTAL_JUZS } from "@/src/data/ayahs";
 import { t } from "@/src/i18n";
 import {
@@ -129,12 +130,12 @@ export default function DonusModuScreen() {
 
   return (
     <SafeAreaView
-      edges={["top", "bottom"]}
+      edges={["top", "right", "bottom", "left"]}
       style={[styles.safe, { backgroundColor: colors.background }]}
       testID="donus-modu-screen"
     >
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: 24 + insets.bottom }]}
+        contentContainerStyle={[styles.scroll, RESPONSIVE_SCREEN_CONTENT, { paddingBottom: 24 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
       >
         <ScreenHeader

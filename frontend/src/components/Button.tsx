@@ -28,17 +28,26 @@ export function Button({
   style,
   testID,
 }: ButtonProps) {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
+  const darkPrimary = mode === "dark" && variant === "primary";
   const bg =
     variant === "primary"
-      ? colors.primary
+      ? darkPrimary
+        ? colors.primaryMuted
+        : colors.primary
       : variant === "secondary"
         ? "transparent"
         : "transparent";
-  const border = variant === "secondary" ? colors.secondary : "transparent";
+  const border = darkPrimary
+    ? colors.primary
+    : variant === "secondary"
+      ? colors.secondary
+      : "transparent";
   const textColor =
     variant === "primary"
-      ? colors.textOnPrimary
+      ? darkPrimary
+        ? colors.primary
+        : colors.textOnPrimary
       : variant === "secondary"
         ? colors.secondary
         : colors.textPrimary;
@@ -54,7 +63,7 @@ export function Button({
         {
           backgroundColor: bg,
           borderColor: border,
-          borderWidth: variant === "secondary" ? 1.5 : 0,
+          borderWidth: darkPrimary || variant === "secondary" ? 1.5 : 0,
           opacity: disabled ? 0.5 : 1,
           width: fullWidth ? "100%" : undefined,
         },

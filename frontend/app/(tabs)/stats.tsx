@@ -2,12 +2,15 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
 import { BarChart, BarData } from "@/src/components/BarChart";
 import { Card } from "@/src/components/Card";
 import { ProgressBar } from "@/src/components/ProgressBar";
 import { useTheme } from "@/src/context/ThemeContext";
+import {
+  RESPONSIVE_SCREEN_CONTENT,
+  TAB_SCREEN_CONTENT_BOTTOM_PADDING,
+} from "@/src/theme/layout";
 import { t } from "@/src/i18n";
 import { DailyStats } from "@/src/types";
 import {
@@ -26,7 +29,6 @@ export default function StatsScreen() {
   const { colors } = useTheme();
   const [agg, setAgg] = useState<AggregateStats | null>(null);
   const [range, setRange] = useState<Range>("week");
-  const tabBarHeight = useBottomTabBarHeight();
 
   useFocusEffect(
     useCallback(() => {
@@ -75,11 +77,14 @@ export default function StatsScreen() {
 
   return (
     <SafeAreaView
-      edges={["top"]}
+      edges={["top", "left", "right"]}
       style={[styles.safe, { backgroundColor: colors.background }]}
       testID="stats-screen"
     >
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: tabBarHeight + 24 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.scroll, RESPONSIVE_SCREEN_CONTENT]}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("stats.eyebrow")}</Text>
         <Text style={[styles.title, { color: colors.textPrimary }]}>{t("stats.title")}</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{t("stats.subtitle")}</Text>
@@ -144,7 +149,7 @@ export default function StatsScreen() {
                     },
                   ]}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: "700", color: active ? "#fff" : colors.textPrimary }}>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: active ? colors.textOnPrimary : colors.textPrimary }}>
                     {label}
                   </Text>
                 </TouchableOpacity>
@@ -172,7 +177,6 @@ export default function StatsScreen() {
           </View>
         </Card>
 
-        <View style={{ height: 28 }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -180,7 +184,7 @@ export default function StatsScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { padding: 20, paddingBottom: 28 },
+  scroll: { padding: 20, paddingBottom: TAB_SCREEN_CONTENT_BOTTOM_PADDING },
   eyebrow: { fontSize: 11, fontWeight: "700", letterSpacing: 1.5, textTransform: "uppercase" },
   title: { fontSize: 26, fontWeight: "700", marginTop: 4, letterSpacing: -0.5 },
   subtitle: { fontSize: 13, marginTop: 2, marginBottom: 18 },

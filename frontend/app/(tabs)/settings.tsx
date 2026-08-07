@@ -3,7 +3,6 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
 import { Button } from "@/src/components/Button";
 import {
@@ -13,8 +12,12 @@ import {
   SettingSwitchRow,
 } from "@/src/components/settings/SettingRow";
 import { useTheme } from "@/src/context/ThemeContext";
+import {
+  RESPONSIVE_SCREEN_CONTENT,
+  TAB_SCREEN_CONTENT_BOTTOM_PADDING,
+} from "@/src/theme/layout";
 import { t } from "@/src/i18n";
-import { AppSettings } from "@/src/types";
+import { AppSettings, DarkThemeStyle } from "@/src/types";
 import { rangeBadgeLabel } from "@/src/utils/memorization-range";
 import { clearAllProgress } from "@/src/utils/progress";
 import { ReminderSection } from "@/src/components/settings/ReminderSection";
@@ -22,16 +25,21 @@ import { ReminderSection } from "@/src/components/settings/ReminderSection";
 type ThemeOption = AppSettings["themeMode"];
 
 export default function SettingsScreen() {
-  const { colors, settings, updateSettings } = useTheme();
+  const { colors, mode, settings, updateSettings } = useTheme();
   const router = useRouter();
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetDone, setResetDone] = useState(false);
-  const tabBarHeight = useBottomTabBarHeight();
 
   const themeOptions = [
     { key: "system" as ThemeOption, label: t("settings.themeSystem"), icon: "phone-portrait" as const },
     { key: "light" as ThemeOption, label: t("settings.themeLight"), icon: "sunny" as const },
     { key: "dark" as ThemeOption, label: t("settings.themeDark"), icon: "moon" as const },
+  ];
+
+  const darkThemeOptions = [
+    { key: "hifz-green" as DarkThemeStyle, label: t("settings.darkThemeHifzGreen"), icon: "leaf" as const },
+    { key: "obsidian" as DarkThemeStyle, label: t("settings.darkThemeObsidian"), icon: "diamond" as const },
+    { key: "midnight" as DarkThemeStyle, label: t("settings.darkThemeMidnight"), icon: "moon" as const },
   ];
 
   const fontOptions = [
@@ -43,18 +51,12 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView
-      edges={["top"]}
+      edges={["top", "left", "right"]}
       style={[styles.safe, { backgroundColor: colors.background }]}
       testID="settings-screen"
     >
       <ScrollView
-        contentContainerStyle={[
-          styles.scroll,
-          // Content must clear the Tabs.Screen bottom bar. `useBottomTabBarHeight`
-          // returns 60 + insets.bottom on iOS (~85 px on notched devices) and
-          // a similar figure on Android, so this padding is device-safe.
-          { paddingBottom: tabBarHeight + 24 },
-        ]}
+        contentContainerStyle={[styles.scroll, RESPONSIVE_SCREEN_CONTENT]}
         showsVerticalScrollIndicator={false}
       >
         <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("settings.eyebrow")}</Text>
@@ -105,6 +107,20 @@ export default function SettingsScreen() {
           />
         </SettingSection>
 
+        {mode === "dark" ? (
+          <SettingSection
+            title={t("settings.darkThemeStyleTitle")}
+            footer={t("settings.darkThemeStyleDescription")}
+          >
+            <SettingPillGroup
+              testIDPrefix="dark-theme-style"
+              value={settings.darkThemeStyle}
+              options={darkThemeOptions}
+              onChange={(v) => updateSettings({ darkThemeStyle: v })}
+            />
+          </SettingSection>
+        ) : null}
+
         {/* Difficulty setting removed — was never actually applied to
             question generation (dead code). All questions are of uniform
             challenge; per-mode difficulty may return in a future release
@@ -121,7 +137,7 @@ export default function SettingsScreen() {
           />
         </SettingSection>
 
-        {/* Hafızlığı Hatırlat — local notifications */}
+        {/* Tekrarı Hatırlat — local notifications */}
         <SettingSection title={t("settings.reminder.sectionTitle")}>
           <ReminderSection
             enabled={settings.reminder.enabled}
@@ -146,17 +162,6 @@ export default function SettingsScreen() {
           />
         </SettingSection>
 
-        {/* About */}
-        <SettingSection title={t("settings.aboutTitle")}>
-          <View style={styles.aboutBody}>
-            <Text style={[styles.aboutText, { color: colors.textPrimary }]}>
-              {t("settings.aboutVersion")}
-            </Text>
-            <Text style={[styles.aboutText, { color: colors.textSecondary, marginTop: 4 }]}>
-              {t("settings.aboutDesc")}
-            </Text>
-          </View>
-        </SettingSection>
       </ScrollView>
 
       {/* Reset confirmation modal */}
@@ -228,7 +233,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { padding: 20 },
+  scroll: { padding: 20, paddingBottom: TAB_SCREEN_CONTENT_BOTTOM_PADDING },
   eyebrow: {
     fontSize: 11,
     fontWeight: "700",
@@ -245,13 +250,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 2,
     marginBottom: 18,
-  },
-  aboutBody: {
-    padding: 14,
-  },
-  aboutText: {
-    fontSize: 13,
-    lineHeight: 18,
   },
   modalOverlay: {
     flex: 1,

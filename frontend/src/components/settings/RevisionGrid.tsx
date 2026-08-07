@@ -62,22 +62,40 @@ export function RevisionGrid({ cycle, activeJuz, completions, onToggle }: Revisi
               styles.cell,
               {
                 backgroundColor: bg,
-                borderColor: border,
-                borderWidth: active ? 2 : 1,
               },
             ]}
           >
-            <Text
+            {/*
+             * The border is an overlay, so its 1px/2px selected state can
+             * never change the content box.  This keeps the number at the
+             * exact same centre in normal, active and completed tiles.
+             */}
+            <View
+              pointerEvents="none"
               style={[
-                styles.num,
+                styles.borderOverlay,
                 {
-                  color: colors.textPrimary,
-                  fontWeight: active ? "800" : "700",
+                  borderColor: border,
+                  borderWidth: active ? 2 : 1,
                 },
               ]}
-            >
-              {juz}
-            </Text>
+            />
+            <View style={styles.inner}>
+              <Text
+                style={[
+                  styles.num,
+                  {
+                    color: colors.textPrimary,
+                    // The active state is communicated by its ring. Keeping
+                    // the same text metrics prevents a weight-specific
+                    // Android baseline shift in the selected cell.
+                    fontWeight: "700",
+                  },
+                ]}
+              >
+                {juz}
+              </Text>
+            </View>
             {completed ? (
               <View style={[styles.badge, { backgroundColor: colors.primary }]}>
                 <Ionicons name="checkmark" size={9} color="#fff" />
@@ -103,12 +121,22 @@ const styles = StyleSheet.create({
     width: "18%",
     aspectRatio: 1,
     borderRadius: 10,
+    position: "relative",
+    overflow: "visible",
+  },
+  borderOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 10,
+  },
+  inner: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    position: "relative",
   },
   num: {
     fontSize: 14,
+    lineHeight: 16,
+    includeFontPadding: false,
     fontVariant: ["tabular-nums"],
   },
   badge: {

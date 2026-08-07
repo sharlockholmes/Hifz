@@ -1,17 +1,17 @@
 {
   "expo": {
-    "name": "Hafızlık Sınav Hazırlık",
+    "name": "Hıfz",
     "slug": "hafizlik-sinav-hazirlik",
     "owner": "sherlockholmes2006",
-    "version": "1.0.1",
-    "orientation": "portrait",
+    "version": "1.1.0",
+    "orientation": "default",
     "icon": "./assets/images/hifz-icon.png",
     "scheme": "hafizliksinav",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.emergent.hafizexam.hczom7",
+      "bundleIdentifier": "com.gulstudios.hifz",
       "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -24,7 +24,7 @@
       },
       "edgeToEdgeEnabled": true,
       "package": "com.gulstudios.hifz",
-      "versionCode": 2,
+      "versionCode": 3,
       "permissions": [
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE",
@@ -38,17 +38,21 @@
     "web": {
       "bundler": "metro",
       "output": "single",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/hifz-icon.png"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-image.png",
-          "imageWidth": 200,
+          "image": "./assets/images/hifz-icon.png",
+          "imageWidth": 160,
           "resizeMode": "contain",
-          "backgroundColor": "#0D1614"
+          "backgroundColor": "#F7F0E4",
+          "dark": {
+            "image": "./assets/images/hifz-icon.png",
+            "backgroundColor": "#0B1210"
+          }
         }
       ],
       "expo-font",
@@ -59,8 +63,7 @@
           "color": "#22A15E",
           "defaultChannel": "hifz-reminders"
         }
-      ],
-      "@react-native-community/datetimepicker"
+      ]
     ],
     "experiments": {
       "typedRoutes": true

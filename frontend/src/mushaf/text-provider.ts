@@ -8,11 +8,12 @@ import { MushafPageMetadata, MushafProvider, RenderedAyah } from "./types";
 
 /**
  * Text-based Mushaf provider — the current, always-available implementation.
- * Reads directly from the bundled `quran.json` dataset.
+ * Reads from the shared Quranpedia production provider with verified
+ * display-only med annotations already applied to each ayah.
  */
 class TextMushafProvider implements MushafProvider {
   readonly kind = "text" as const;
-  readonly name = "Uthmani (alquran.cloud)";
+  readonly name = "Quranpedia Hafs v22";
 
   getPageMetadata(page: number): MushafPageMetadata | null {
     const list = AYAHS_BY_PAGE.get(page);

@@ -102,10 +102,15 @@ export const tr = {
     eyebrow: "TERCİHLER",
     subtitle: "Uygulamayı kendi tarzına göre kişiselleştir.",
 
-    themeTitle: "Tema",
+    themeTitle: "Görünüm",
     themeSystem: "Sistem",
     themeLight: "Açık",
     themeDark: "Koyu",
+    darkThemeStyleTitle: "Koyu Tema Stili",
+    darkThemeStyleDescription: "Koyu görünüm için tercih ettiğiniz renk stilini seçin.",
+    darkThemeHifzGreen: "Hıfz Yeşili",
+    darkThemeObsidian: "Obsidyen",
+    darkThemeMidnight: "Gece Laciverti",
 
     fontTitle: "Yazı Boyutu",
     fontSmall: "Küçük",
@@ -125,18 +130,20 @@ export const tr = {
     resetConfirmBtn: "Evet, Sıfırla",
 
     aboutTitle: "Hakkında",
-    aboutVersion: "Hafızlık Sınav Hazırlık · v1.0.0",
+    aboutVersion: "Hıfz · v1.1.0",
     aboutDesc:
       "Tam Kuran-ı Kerim veritabanı (114 sure, 30 cüz, 604 sayfa) ile geliştirilmiştir.",
 
-    // ---- Reminder / Hafızlığı Hatırlat ----
+    // ---- Reminder / Tekrarı Hatırlat ----
     reminder: {
       sectionTitle: "HATIRLATMA",
-      title: "Hafızlığı Hatırlat",
-      subtitle: "Seçtiğin gün ve saatte kısa, motive edici bir bildirim al.",
+      title: "Tekrarı Hatırlat",
+      subtitle: "Seçtiğin gün ve saatte\ntekrarını hatırlatalım.",
       enableLabel: "Bildirimleri Aç",
       daysTitle: "Günler",
       everyDay: "Her Gün",
+      noDaysWarning: "Hatırlatma için en az bir gün seç.",
+      noDaysHint: "Henüz gün seçilmedi",
       dayShort: {
         mon: "Pzt",
         tue: "Sal",
@@ -147,9 +154,15 @@ export const tr = {
         sun: "Paz",
       },
       timeTitle: "Saat",
+      timeModalTitle: "Saat Seç",
+      timeModalCancel: "İptal",
+      hourLabel: "Saat",
+      minuteLabel: "Dakika",
+      selectHour: "Saati seç",
+      selectMinute: "Dakikayı seç",
       permissionTitle: "Bildirim İzni Gerekli",
       permissionText:
-        "Hafızlık hatırlatmalarını göndermek için bildirim iznine ihtiyacımız var.",
+        "Tekrar hatırlatmalarını göndermek için bildirim iznine ihtiyacımız var.",
       permissionCta: "İzin İste",
       permissionBlockedText:
         "Bildirim izni engellenmiş. Cihaz ayarlarından bu uygulamaya izin verebilirsin.",

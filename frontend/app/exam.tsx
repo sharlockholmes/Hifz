@@ -12,6 +12,7 @@ import { ScreenHeader } from "@/src/components/Common";
 import { OptionButton } from "@/src/components/OptionButton";
 import { ProgressBar } from "@/src/components/ProgressBar";
 import { useTheme } from "@/src/context/ThemeContext";
+import { RESPONSIVE_SCREEN_CONTENT } from "@/src/theme/layout";
 import { useMemorizationScope } from "@/src/hooks/use-memorization-scope";
 import { t } from "@/src/i18n";
 import { Answer, Question, SessionResult } from "@/src/types";
@@ -148,11 +149,11 @@ export default function ExamScreen() {
   if (!started && !done) {
     return (
       <SafeAreaView
-        edges={["top", "bottom"]}
+        edges={["top", "right", "bottom", "left"]}
         style={[styles.safe, { backgroundColor: colors.background }]}
         testID="exam-intro-screen"
       >
-        <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom }]}>
+        <ScrollView contentContainerStyle={[styles.scroll, RESPONSIVE_SCREEN_CONTENT, { paddingBottom: 28 + insets.bottom }]}>
           <ScreenHeader title={t("exam.title")} onBack={() => router.back()} />
 
           <Card style={{ marginTop: 14 }} highlighted>
@@ -211,11 +212,11 @@ export default function ExamScreen() {
 
     return (
       <SafeAreaView
-        edges={["top", "bottom"]}
+        edges={["top", "right", "bottom", "left"]}
         style={[styles.safe, { backgroundColor: colors.background }]}
         testID="exam-result-screen"
       >
-        <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom }]}>
+        <ScrollView contentContainerStyle={[styles.scroll, RESPONSIVE_SCREEN_CONTENT, { paddingBottom: 28 + insets.bottom }]}>
           <ScreenHeader title={t("exam.resultTitle")} onBack={() => router.back()} />
 
           <Card style={{ marginTop: 16, alignItems: "center", paddingVertical: 26 }} highlighted={passed}>
@@ -303,11 +304,11 @@ export default function ExamScreen() {
 
   return (
     <SafeAreaView
-      edges={["top", "bottom"]}
+      edges={["top", "right", "bottom", "left"]}
       style={[styles.safe, { backgroundColor: colors.background }]}
       testID="exam-live-screen"
     >
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, RESPONSIVE_SCREEN_CONTENT, { paddingBottom: 28 + insets.bottom }]} showsVerticalScrollIndicator={false}>
         <ScreenHeader
           title={t("exam.liveTitle")}
           subtitle={t("quiz.questionOf", { current: idx + 1, total: questions.length })}

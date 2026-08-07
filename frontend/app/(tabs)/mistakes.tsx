@@ -3,7 +3,6 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
 import { Button } from "@/src/components/Button";
 import { Card } from "@/src/components/Card";
@@ -11,13 +10,13 @@ import { useTheme } from "@/src/context/ThemeContext";
 import { QUIZ_MODES } from "@/src/data/quiz-modes";
 import { t } from "@/src/i18n";
 import { Answer } from "@/src/types";
+import { TAB_SCREEN_CONTENT_BOTTOM_PADDING } from "@/src/theme/layout";
 import { loadMistakes, removeMistake } from "@/src/utils/progress";
 
 export default function MistakesScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const [items, setItems] = useState<Answer[]>([]);
-  const tabBarHeight = useBottomTabBarHeight();
 
   const refresh = useCallback(async () => {
     setItems(await loadMistakes());
@@ -35,7 +34,7 @@ export default function MistakesScreen() {
       style={[styles.safe, { backgroundColor: colors.background }]}
       testID="mistakes-screen"
     >
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: tabBarHeight + 24 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("mistakes.eyebrow")}</Text>
         <Text style={[styles.title, { color: colors.textPrimary }]}>{t("mistakes.title")}</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
@@ -129,7 +128,6 @@ export default function MistakesScreen() {
           })
         )}
 
-        <View style={{ height: 30 }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -137,7 +135,7 @@ export default function MistakesScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { padding: 20, paddingBottom: 28 },
+  scroll: { padding: 20, paddingBottom: TAB_SCREEN_CONTENT_BOTTOM_PADDING },
   eyebrow: { fontSize: 11, fontWeight: "700", letterSpacing: 1.5, textTransform: "uppercase" },
   title: { fontSize: 26, fontWeight: "700", marginTop: 4, letterSpacing: -0.5 },
   subtitle: { fontSize: 13, marginTop: 2, marginBottom: 18 },

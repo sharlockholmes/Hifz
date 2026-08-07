@@ -1,12 +1,13 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useColorScheme } from "react-native";
 
-import { palettes, ThemeColors, ThemeMode } from "@/src/theme/colors";
-import { AppSettings, DEFAULT_SETTINGS } from "@/src/types";
+import { getThemeColors, ThemeColors, ThemeMode } from "@/src/theme/colors";
+import { AppSettings, DarkThemeStyle, DEFAULT_SETTINGS } from "@/src/types";
 import { loadSettings, saveSettings } from "@/src/utils/progress";
 
 interface ThemeContextValue {
   mode: ThemeMode;
+  darkThemeStyle: DarkThemeStyle;
   colors: ThemeColors;
   settings: AppSettings;
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
@@ -42,10 +43,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return settings.themeMode;
   }, [settings.themeMode, system]);
 
-  const colors = palettes[mode];
+  const colors = useMemo(
+    () => getThemeColors(mode, settings.darkThemeStyle),
+    [mode, settings.darkThemeStyle],
+  );
 
   const value = useMemo(
-    () => ({ mode, colors, settings, updateSettings, ready }),
+    () => ({ mode, darkThemeStyle: settings.darkThemeStyle, colors, settings, updateSettings, ready }),
     [mode, colors, settings, updateSettings, ready],
   );
 

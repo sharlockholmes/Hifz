@@ -12,6 +12,7 @@ import { ScreenHeader } from "@/src/components/Common";
 import { OptionButton } from "@/src/components/OptionButton";
 import { ProgressBar } from "@/src/components/ProgressBar";
 import { useTheme } from "@/src/context/ThemeContext";
+import { RESPONSIVE_SCREEN_CONTENT } from "@/src/theme/layout";
 import { AYAH_BY_ID, pageWithinJuz } from "@/src/data/ayahs";
 import { getModeMeta } from "@/src/data/quiz-modes";
 import { useMemorizationScope } from "@/src/hooks/use-memorization-scope";
@@ -297,7 +298,7 @@ export default function QuizScreen() {
   if (!ready && !done) {
     return (
       <SafeAreaView
-        edges={["top", "bottom"]}
+        edges={["top", "right", "bottom", "left"]}
         style={[styles.safe, { backgroundColor: colors.background }]}
       >
         <View style={styles.empty}>
@@ -313,12 +314,12 @@ export default function QuizScreen() {
     const passed = acc >= 70;
     return (
       <SafeAreaView
-        edges={["top", "bottom"]}
+        edges={["top", "right", "bottom", "left"]}
         style={[styles.safe, { backgroundColor: colors.background }]}
         testID="quiz-result-screen"
       >
         <ScrollView
-          contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom }]}
+          contentContainerStyle={[styles.scroll, RESPONSIVE_SCREEN_CONTENT, { paddingBottom: 28 + insets.bottom }]}
         >
           <ScreenHeader title={t("quiz.resultTitle")} onBack={() => router.back()} />
           <Card style={{ marginTop: 16, alignItems: "center", paddingVertical: 26 }}>
@@ -377,7 +378,7 @@ export default function QuizScreen() {
   if (!current) {
     return (
       <SafeAreaView
-        edges={["top", "bottom"]}
+        edges={["top", "right", "bottom", "left"]}
         style={[styles.safe, { backgroundColor: colors.background }]}
       >
         <View style={styles.empty}>
@@ -399,13 +400,13 @@ export default function QuizScreen() {
 
   return (
     <SafeAreaView
-      edges={["top", "bottom"]}
+      edges={["top", "right", "bottom", "left"]}
       style={[styles.safe, { backgroundColor: colors.background }]}
       testID="quiz-screen"
     >
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[styles.scroll, { paddingBottom: 28 + insets.bottom }]}
+        contentContainerStyle={[styles.scroll, RESPONSIVE_SCREEN_CONTENT, { paddingBottom: 28 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
       >
         <ScreenHeader

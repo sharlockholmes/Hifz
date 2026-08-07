@@ -136,7 +136,7 @@ export function SettingSwitchRow(props: SwitchRowProps) {
           value={props.value}
           onValueChange={props.onValueChange}
           trackColor={{ false: colors.border, true: colors.primary }}
-          thumbColor="#fff"
+          thumbColor={colors.textOnPrimary}
         />
       }
     />
@@ -187,12 +187,12 @@ export function SettingPillGroup<T extends string | number>({
               <Ionicons
                 name={opt.icon}
                 size={15}
-                color={active ? "#fff" : colors.textPrimary}
+                color={active ? colors.textOnPrimary : colors.textPrimary}
               />
             ) : null}
             <Text
               style={{
-                color: active ? "#fff" : colors.textPrimary,
+                color: active ? colors.textOnPrimary : colors.textPrimary,
                 fontWeight: "600",
                 fontSize: 13,
               }}

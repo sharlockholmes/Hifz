@@ -1,5 +1,6 @@
 import {
   AppSettings,
+  DarkThemeStyle,
   DEFAULT_MEMORIZATION_RANGE,
   DEFAULT_REVISION_CYCLE,
   DEFAULT_SETTINGS,
@@ -28,6 +29,7 @@ const VALID_KINDS: MemorizationRangeKind[] = [
 // Legacy alias: earlier builds used a single "donus_modu" kind. Map it to
 // the default 1 ile git variant so those users don't lose their range.
 const LEGACY_DONUS_MODU = "donus_modu";
+const VALID_DARK_THEME_STYLES: DarkThemeStyle[] = ["hifz-green", "obsidian", "midnight"];
 
 /**
  * Coerce a persisted range payload (which may come from an older schema)
@@ -81,6 +83,9 @@ export class LocalSettingsRepository implements SettingsRepository {
       return {
         ...DEFAULT_SETTINGS,
         ...parsed,
+        darkThemeStyle: VALID_DARK_THEME_STYLES.includes(parsed.darkThemeStyle as DarkThemeStyle)
+          ? (parsed.darkThemeStyle as DarkThemeStyle)
+          : DEFAULT_SETTINGS.darkThemeStyle,
         memorizationRange: migrateRange(parsed.memorizationRange),
         revisionCycle: migrateRevisionCycle(parsed.revisionCycle),
       };

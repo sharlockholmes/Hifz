@@ -3,15 +3,14 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-  Dimensions,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Card } from "@/src/components/Card";
 import { StatChip } from "@/src/components/Common";
@@ -20,6 +19,11 @@ import { useTheme } from "@/src/context/ThemeContext";
 import { QUIZ_MODES, getModeMeta } from "@/src/data/quiz-modes";
 import { t } from "@/src/i18n";
 import { InProgressSession, SessionResult } from "@/src/types";
+import {
+  RESPONSIVE_CONTENT_MAX_WIDTH,
+  RESPONSIVE_SCREEN_CONTENT,
+  TAB_SCREEN_CONTENT_BOTTOM_PADDING,
+} from "@/src/theme/layout";
 import { rangeBadgeLabel } from "@/src/utils/memorization-range";
 import {
   AggregateStats,
@@ -29,19 +33,19 @@ import {
   loadInProgress,
 } from "@/src/utils/progress";
 
-const { width } = Dimensions.get("window");
 const GUTTER = 12;
-const COL_W = (width - 24 * 2 - GUTTER) / 2;
+const SCREEN_HORIZONTAL_PADDING = 20;
 
 const DAILY_GOAL = 20;
 
 export default function Home() {
   const { colors, mode, settings } = useTheme();
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [agg, setAgg] = useState<AggregateStats | null>(null);
   const [last, setLast] = useState<SessionResult | null>(null);
   const [inProgress, setInProgress] = useState<InProgressSession | null>(null);
-  const tabBarHeight = useBottomTabBarHeight();
 
   useFocusEffect(
     useCallback(() => {
@@ -59,22 +63,31 @@ export default function Home() {
   const resumeMeta = resumeMode ? getModeMeta(resumeMode) : null;
   const resumeQuestion = inProgress ? inProgress.idx + 1 : 0;
   const resumeTotal = inProgress?.questions.length || 0;
+  const isDark = mode === "dark";
+  const heroTextColor = isDark ? colors.textPrimary : colors.textOnPrimary;
+  const heroSubtextColor = isDark ? colors.textSecondary : colors.textOnPrimary;
+  const responsiveContentWidth = Math.min(
+    width - insets.left - insets.right,
+    RESPONSIVE_CONTENT_MAX_WIDTH,
+  );
+  const modeColumnWidth =
+    (responsiveContentWidth - SCREEN_HORIZONTAL_PADDING * 2 - GUTTER) / 2;
 
   return (
     <SafeAreaView
-      edges={["top"]}
+      edges={["top", "left", "right"]}
       style={[styles.safe, { backgroundColor: colors.background }]}
       testID="home-screen"
     >
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={[styles.scroll, { paddingBottom: tabBarHeight + 24 }]}
+        contentContainerStyle={[styles.scroll, RESPONSIVE_SCREEN_CONTENT]}
         showsVerticalScrollIndicator={false}
       >
         {/* Greeting */}
         <View style={styles.greetingRow}>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("greeting.eyebrow")}</Text>
+            <Text style={[styles.eyebrow, { color: colors.primary }]}>{t("greeting.eyebrow")}</Text>
             <Text style={[styles.greeting, { color: colors.textPrimary }]}>
               {t("greeting.hello")}
             </Text>
@@ -86,9 +99,9 @@ export default function Home() {
             style={[
               styles.streakBadge,
               {
-                backgroundColor: colors.secondaryMuted,
-                borderColor: colors.secondary,
-                shadowColor: colors.glowSecondary,
+                backgroundColor: colors.warning + "1A",
+                borderColor: colors.warning + "99",
+                shadowColor: colors.warning + "33",
                 shadowOffset: { width: 0, height: 4 },
                 shadowRadius: 12,
                 shadowOpacity: 1,
@@ -96,8 +109,8 @@ export default function Home() {
               },
             ]}
           >
-            <Ionicons name="flame" size={16} color={colors.secondary} />
-            <Text style={[styles.streakText, { color: colors.secondary }]}>
+            <Ionicons name="flame" size={16} color={colors.warning} />
+            <Text style={[styles.streakText, { color: colors.warning }]}>
               {t("greeting.streakDays", { count: agg?.streak ?? 0 })}
             </Text>
           </View>
@@ -121,7 +134,7 @@ export default function Home() {
             },
           ]}
         >
-          <Ionicons name="compass" size={16} color={colors.secondary} />
+          <Ionicons name="compass" size={16} color={colors.secondaryAccent} />
           <Text
             style={[styles.rangeBadgeText, { color: colors.textPrimary }]}
             numberOfLines={1}
@@ -151,47 +164,49 @@ export default function Home() {
               shadowRadius: 24,
               shadowOpacity: 1,
               elevation: 8,
+              borderColor: isDark ? colors.border : "transparent",
+              borderWidth: isDark ? 1 : 0,
             },
           ]}
         >
           <View style={styles.heroTop}>
             <View>
-              <Text style={styles.heroEyebrow}>{t("home.dailyGoalEyebrow")}</Text>
-              <Text style={styles.heroTitle}>
+              <Text style={[styles.heroEyebrow, { color: heroSubtextColor }]}>{t("home.dailyGoalEyebrow")}</Text>
+              <Text style={[styles.heroTitle, { color: heroTextColor }]}>
                 {t("home.dailyGoal", { done: agg?.today.total ?? 0, goal: DAILY_GOAL })}
               </Text>
             </View>
-            <View style={styles.heroIcon}>
-              <Ionicons name="trophy" size={22} color="#fff" />
+            <View style={[styles.heroIcon, { backgroundColor: isDark ? colors.primaryMuted : colors.textOnPrimary + "26" }]}>
+              <Ionicons name="trophy" size={22} color={isDark ? colors.primary : colors.textOnPrimary} />
             </View>
           </View>
 
           <View style={styles.heroBar}>
-            <View style={[styles.heroBarTrack, { backgroundColor: "rgba(255,255,255,0.18)" }]}>
+            <View style={[styles.heroBarTrack, { backgroundColor: isDark ? colors.surface : colors.textOnPrimary + "2E" }]}>
               <View
                 style={{
                   height: 10,
                   width: `${todayProgress * 100}%`,
-                  backgroundColor: colors.secondary,
+                  backgroundColor: isDark ? colors.primary : colors.secondary,
                   borderRadius: 5,
                 }}
               />
             </View>
-            <Text style={styles.heroPct}>{Math.round(todayProgress * 100)}%</Text>
+            <Text style={[styles.heroPct, { color: isDark ? colors.primary : heroTextColor }]}>{Math.round(todayProgress * 100)}%</Text>
           </View>
 
           <View style={styles.heroStatsRow}>
             <View>
-              <Text style={styles.heroMini}>{t("home.correct")}</Text>
-              <Text style={styles.heroBig}>{agg?.today.correct ?? 0}</Text>
+              <Text style={[styles.heroMini, { color: heroSubtextColor }]}>{t("home.correct")}</Text>
+              <Text style={[styles.heroBig, { color: isDark ? colors.primary : heroTextColor }]}>{agg?.today.correct ?? 0}</Text>
             </View>
             <View>
-              <Text style={styles.heroMini}>{t("home.wrong")}</Text>
-              <Text style={styles.heroBig}>{agg?.today.wrong ?? 0}</Text>
+              <Text style={[styles.heroMini, { color: heroSubtextColor }]}>{t("home.wrong")}</Text>
+              <Text style={[styles.heroBig, { color: isDark ? colors.error : heroTextColor }]}>{agg?.today.wrong ?? 0}</Text>
             </View>
             <View>
-              <Text style={styles.heroMini}>{t("home.accuracy")}</Text>
-              <Text style={styles.heroBig}>
+              <Text style={[styles.heroMini, { color: heroSubtextColor }]}>{t("home.accuracy")}</Text>
+              <Text style={[styles.heroBig, { color: heroTextColor }]}>
                 {agg && agg.today.total > 0
                   ? Math.round((agg.today.correct / agg.today.total) * 100)
                   : 0}
@@ -246,8 +261,8 @@ export default function Home() {
             style={[
               styles.quickBtn,
               {
-                backgroundColor: colors.primary,
-                borderColor: colors.primary,
+                backgroundColor: isDark ? colors.card : colors.primary,
+                borderColor: isDark ? colors.secondaryAccent : colors.primary,
                 shadowColor: colors.glowPrimary,
                 shadowOffset: { width: 0, height: 8 },
                 shadowRadius: 20,
@@ -256,11 +271,11 @@ export default function Home() {
               },
             ]}
           >
-            <Ionicons name="ribbon" size={22} color="#fff" />
-            <Text style={[styles.quickText, { color: "#fff" }]} numberOfLines={1}>
+            <Ionicons name="ribbon" size={22} color={isDark ? colors.secondaryAccent : colors.textOnPrimary} />
+            <Text style={[styles.quickText, { color: isDark ? colors.textPrimary : colors.textOnPrimary }]} numberOfLines={1}>
               {t("home.quickExam")}
             </Text>
-            <Text style={[styles.quickSub, { color: "rgba(255,255,255,0.7)" }]} numberOfLines={1}>
+            <Text style={[styles.quickSub, { color: isDark ? colors.textSecondary : colors.textOnPrimary, opacity: 0.74 }]} numberOfLines={1}>
               {t("home.quickExamSub")}
             </Text>
           </TouchableOpacity>
@@ -301,15 +316,30 @@ export default function Home() {
             const isFull = m.span === 2;
             const isGold = m.accent === "gold";
             const isPrimary = m.accent === "primary";
-            const bg = isPrimary
-              ? colors.primary
-              : isGold
-                ? colors.secondary
-                : colors.surface;
-            const textColor =
-              isPrimary || isGold ? "#fff" : colors.textPrimary;
-            const subTextColor =
-              isPrimary || isGold ? "rgba(255,255,255,0.8)" : colors.textSecondary;
+            const bg = isDark
+              ? colors.card
+              : isPrimary
+                ? colors.primary
+                : isGold
+                  ? colors.secondary
+                  : colors.surface;
+            const textColor = isDark
+              ? colors.textPrimary
+              : isPrimary
+                ? colors.textOnPrimary
+                : isGold
+                  ? colors.textOnAccent
+                  : colors.textPrimary;
+            const subTextColor = isDark
+              ? colors.textSecondary
+              : isPrimary
+                ? colors.textOnPrimary
+                : isGold
+                  ? colors.textOnAccent
+                  : colors.textSecondary;
+            const iconColor = isDark ? colors.primary : textColor;
+            const modeAccent = colors.modeAccents[m.key];
+            const ctaColor = isDark ? colors.primary : textColor;
 
             return (
               <TouchableOpacity
@@ -322,9 +352,9 @@ export default function Home() {
                 style={[
                   styles.modeCard,
                   {
-                    width: isFull ? "100%" : COL_W,
+                    width: isFull ? "100%" : modeColumnWidth,
                     backgroundColor: bg,
-                    borderColor: isPrimary || isGold ? bg : colors.border,
+                    borderColor: isDark ? colors.border : isPrimary || isGold ? bg : colors.border,
                   },
                 ]}
               >
@@ -333,24 +363,28 @@ export default function Home() {
                     styles.modeIconWrap,
                     {
                       backgroundColor:
-                        isPrimary || isGold ? "rgba(255,255,255,0.2)" : colors.surfaceSecondary,
+                        isDark
+                          ? modeAccent + "22"
+                          : isPrimary || isGold
+                            ? "rgba(255,255,255,0.2)"
+                            : colors.surfaceSecondary,
                     },
                   ]}
                 >
-                  <Ionicons name={m.icon as never} size={20} color={textColor} />
+                  <Ionicons name={m.icon as never} size={20} color={isDark ? modeAccent : iconColor} />
                 </View>
                 <Text style={[styles.modeTitle, { color: textColor }]} numberOfLines={2}>
                   {m.title}
                 </Text>
                 <Text
-                  style={[styles.modeDesc, { color: subTextColor }]}
+                  style={[styles.modeDesc, { color: subTextColor, opacity: !isDark && (isPrimary || isGold) ? 0.76 : 1 }]}
                   numberOfLines={isFull ? 2 : 2}
                 >
                   {m.description}
                 </Text>
                 <View style={styles.modeFooter}>
-                  <Text style={[styles.modeCta, { color: textColor }]}>{t("home.modeStart")}</Text>
-                  <Ionicons name="arrow-forward" size={14} color={textColor} />
+                  <Text style={[styles.modeCta, { color: ctaColor }]}>{t("home.modeStart")}</Text>
+                  <Ionicons name="arrow-forward" size={14} color={ctaColor} />
                 </View>
               </TouchableOpacity>
             );
@@ -360,7 +394,7 @@ export default function Home() {
         {/* Last session summary */}
         {last ? (
           <Card style={{ marginTop: 8 }} testID="last-session-card">
-            <Text style={[styles.eyebrow, { color: colors.secondary }]}>{t("home.lastSessionEyebrow")}</Text>
+            <Text style={[styles.eyebrow, { color: colors.primary }]}>{t("home.lastSessionEyebrow")}</Text>
             <Text style={[styles.lastTitle, { color: colors.textPrimary }]}>
               {last.mode === "exam" ? t("exam.title") : QUIZ_MODES.find((q) => q.key === last.mode)?.title || last.mode}
             </Text>
@@ -373,7 +407,6 @@ export default function Home() {
           </Card>
         ) : null}
 
-        <View style={{ height: 30 }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -381,7 +414,7 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { padding: 20, paddingBottom: 32 },
+  scroll: { padding: 20, paddingBottom: TAB_SCREEN_CONTENT_BOTTOM_PADDING },
   greetingRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -440,13 +473,11 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   heroEyebrow: {
-    color: "rgba(255,255,255,0.7)",
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 1.5,
   },
   heroTitle: {
-    color: "#fff",
     fontSize: 22,
     fontWeight: "700",
     marginTop: 4,
@@ -457,7 +488,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.15)",
   },
   heroBar: {
     marginTop: 16,
@@ -471,20 +501,19 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     overflow: "hidden",
   },
-  heroPct: { color: "#fff", fontSize: 13, fontWeight: "700", width: 42, textAlign: "right" },
+  heroPct: { fontSize: 13, fontWeight: "700", width: 42, textAlign: "right" },
   heroStatsRow: {
     marginTop: 18,
     flexDirection: "row",
     justifyContent: "space-between",
   },
   heroMini: {
-    color: "rgba(255,255,255,0.6)",
     fontSize: 11,
     fontWeight: "600",
     letterSpacing: 1,
     textTransform: "uppercase",
   },
-  heroBig: { color: "#fff", fontSize: 20, fontWeight: "700", marginTop: 2 },
+  heroBig: { fontSize: 20, fontWeight: "700", marginTop: 2 },
   quickRow: {
     flexDirection: "row",
     gap: 10,

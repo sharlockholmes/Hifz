@@ -1,22 +1,26 @@
-// Full Quran dataset loader — all 114 surahs, 6236 ayahs, 30 juz, 604 pages.
-// Source: alquran.cloud Uthmani text, processed into a slim schema with
-// Turkish surah names. See /tmp/process_quran.py for the build script.
+// Production Quran dataset loader.
+// Quranpedia Hafs v22 is the immutable primary text source. A separate,
+// text-free metadata file supplies verified Turkish surah and page/juz data.
 
-import quranData from "./quran.json";
+import locationMetadataData from "./quran-location-metadata.json";
+import quranpediaData from "./quranpedia-hafs-v22.json";
+
+import { applyQuranMedAnnotations } from "@/src/utils/quran-med-annotation";
 
 export interface Ayah {
-  id: string; // "surahNumber:ayahNumber"
+  id: string;
   surahNumber: number;
-  surahName: string; // Turkish
+  surahName: string;
   ayahNumber: number;
+  /** Quranpedia base text plus verified display-only U+0653 annotations. */
   arabic: string;
   juz: number;
-  page: number; // absolute Madinah Mushaf page
+  page: number;
 }
 
 export interface Surah {
   number: number;
-  name: string; // Turkish
+  name: string;
   nameArabic: string;
   englishName: string;
   totalAyahs: number;
@@ -32,111 +36,132 @@ interface RawSurah {
   revelationType: string;
 }
 
-interface RawAyah {
+interface LocationMetadataAyah {
   s: number;
   a: number;
-  t: string;
   j: number;
   p: number;
 }
 
-interface RawData {
+interface LocationMetadataData {
   surahs: RawSurah[];
-  ayahs: RawAyah[];
+  ayahs: LocationMetadataAyah[];
 }
 
-const raw = quranData as RawData;
+interface QuranpediaAyah {
+  surah: number;
+  ayah: number;
+  text: string;
+}
 
-// We keep the FULL Quran text including waqf markers, end-of-ayah signs and
-// other recitation annotations. The KFGQPC HAFS font renders these small
-// superscript marks at mushaf-correct sizes natively, so ArabicText draws
-// each string as one unbroken shaped run — no annotation splitting.
+interface QuranpediaData {
+  ayat: QuranpediaAyah[];
+}
 
-export const SURAHS: Surah[] = raw.surahs.map((s) => ({
-  number: s.number,
-  name: s.name,
-  nameArabic: s.nameArabic,
-  englishName: s.englishName,
-  totalAyahs: s.totalAyahs,
-  revelationType: s.revelationType,
+const locationMetadata = locationMetadataData as LocationMetadataData;
+const quranpedia = quranpediaData as QuranpediaData;
+
+export const QURAN_TEXT_SOURCE = "Quranpedia Hafs v22" as const;
+
+function assertProductionQuranIntegrity(): Map<string, QuranpediaAyah> {
+  if (locationMetadata.surahs.length !== 114 || locationMetadata.ayahs.length !== 6236) {
+    throw new Error("Quran location metadata is incomplete.");
+  }
+  if (quranpedia.ayat.length !== 6236) {
+    throw new Error(`Quranpedia Hafs v22 must contain 6,236 ayahs; found ${quranpedia.ayat.length}.`);
+  }
+
+  const quranpediaById = new Map<string, QuranpediaAyah>();
+  for (const ayah of quranpedia.ayat) {
+    const id = `${ayah.surah}:${ayah.ayah}`;
+    if (quranpediaById.has(id)) throw new Error(`Duplicate Quranpedia ayah ID: ${id}.`);
+    quranpediaById.set(id, ayah);
+  }
+  if (quranpediaById.size !== 6236) throw new Error("Quranpedia ayah IDs are not unique.");
+
+  const surahs = new Set(quranpedia.ayat.map((ayah) => ayah.surah));
+  if (surahs.size !== 114) throw new Error(`Quranpedia must contain 114 surahs; found ${surahs.size}.`);
+
+  for (const ayah of locationMetadata.ayahs) {
+    const id = `${ayah.s}:${ayah.a}`;
+    if (!quranpediaById.has(id)) throw new Error(`Missing Quranpedia ayah metadata match: ${id}.`);
+  }
+  return quranpediaById;
+}
+
+const QURANPEDIA_BY_ID = assertProductionQuranIntegrity();
+
+export const SURAHS: Surah[] = locationMetadata.surahs.map((surah) => ({
+  number: surah.number,
+  name: surah.name,
+  nameArabic: surah.nameArabic,
+  englishName: surah.englishName,
+  totalAyahs: surah.totalAyahs,
+  revelationType: surah.revelationType,
 }));
 
-const SURAH_NAME_BY_NUM = new Map<number, string>(SURAHS.map((s) => [s.number, s.name]));
+const SURAH_NAME_BY_NUM = new Map<number, string>(SURAHS.map((surah) => [surah.number, surah.name]));
 
-export const AYAHS: Ayah[] = raw.ayahs.map((a) => ({
-  id: `${a.s}:${a.a}`,
-  surahNumber: a.s,
-  surahName: SURAH_NAME_BY_NUM.get(a.s) || "",
-  ayahNumber: a.a,
-  arabic: a.t,
-  juz: a.j,
-  page: a.p,
-}));
+export const AYAHS: Ayah[] = locationMetadata.ayahs.map((locationAyah) => {
+  const id = `${locationAyah.s}:${locationAyah.a}`;
+  const quranpediaAyah = QURANPEDIA_BY_ID.get(id);
+  if (!quranpediaAyah) throw new Error(`No Quranpedia text for ${id}.`);
 
-// ---- Indexes (built once, reused for every question generation) ----
-export const AYAH_BY_ID = new Map<string, Ayah>(AYAHS.map((a) => [a.id, a]));
+  return {
+    id,
+    surahNumber: locationAyah.s,
+    surahName: SURAH_NAME_BY_NUM.get(locationAyah.s) || "",
+    ayahNumber: locationAyah.a,
+    // Annotation occurs on the complete ayah before any quiz slices words.
+    arabic: applyQuranMedAnnotations(id, quranpediaAyah.text),
+    juz: locationAyah.j,
+    page: locationAyah.p,
+  };
+});
+
+export const AYAH_BY_ID = new Map<string, Ayah>(AYAHS.map((ayah) => [ayah.id, ayah]));
 
 export const AYAHS_BY_SURAH = new Map<number, Ayah[]>();
-for (const a of AYAHS) {
-  if (!AYAHS_BY_SURAH.has(a.surahNumber)) AYAHS_BY_SURAH.set(a.surahNumber, []);
-  AYAHS_BY_SURAH.get(a.surahNumber)!.push(a);
+for (const ayah of AYAHS) {
+  if (!AYAHS_BY_SURAH.has(ayah.surahNumber)) AYAHS_BY_SURAH.set(ayah.surahNumber, []);
+  AYAHS_BY_SURAH.get(ayah.surahNumber)!.push(ayah);
 }
-for (const list of AYAHS_BY_SURAH.values()) {
-  list.sort((x, y) => x.ayahNumber - y.ayahNumber);
-}
+for (const list of AYAHS_BY_SURAH.values()) list.sort((a, b) => a.ayahNumber - b.ayahNumber);
 
 export const AYAHS_BY_PAGE = new Map<number, Ayah[]>();
-for (const a of AYAHS) {
-  if (!AYAHS_BY_PAGE.has(a.page)) AYAHS_BY_PAGE.set(a.page, []);
-  AYAHS_BY_PAGE.get(a.page)!.push(a);
+for (const ayah of AYAHS) {
+  if (!AYAHS_BY_PAGE.has(ayah.page)) AYAHS_BY_PAGE.set(ayah.page, []);
+  AYAHS_BY_PAGE.get(ayah.page)!.push(ayah);
 }
 for (const list of AYAHS_BY_PAGE.values()) {
-  list.sort((x, y) =>
-    x.surahNumber === y.surahNumber ? x.ayahNumber - y.ayahNumber : x.surahNumber - y.surahNumber,
-  );
+  list.sort((a, b) => (a.surahNumber === b.surahNumber ? a.ayahNumber - b.ayahNumber : a.surahNumber - b.surahNumber));
 }
 
 export const AYAHS_BY_JUZ = new Map<number, Ayah[]>();
-for (const a of AYAHS) {
-  if (!AYAHS_BY_JUZ.has(a.juz)) AYAHS_BY_JUZ.set(a.juz, []);
-  AYAHS_BY_JUZ.get(a.juz)!.push(a);
+for (const ayah of AYAHS) {
+  if (!AYAHS_BY_JUZ.has(ayah.juz)) AYAHS_BY_JUZ.set(ayah.juz, []);
+  AYAHS_BY_JUZ.get(ayah.juz)!.push(ayah);
 }
 
-// ---- Per-juz starting page (computed from real data) ----
-// Used for "X. Cüzün Y. Sayfası" relative page labels.
 export const JUZ_START_PAGE: Record<number, number> = {};
 for (const [juz, list] of AYAHS_BY_JUZ.entries()) {
-  JUZ_START_PAGE[juz] = Math.min(...list.map((a) => a.page));
+  JUZ_START_PAGE[juz] = Math.min(...list.map((ayah) => ayah.page));
 }
 
-// ---- Global Mushaf constants ----
 export const TOTAL_JUZS = 30;
-export const MAX_PAGE = AYAHS.reduce((m, a) => (a.page > m ? a.page : m), 1);
-export const MIN_PAGE = AYAHS.reduce((m, a) => (a.page < m ? a.page : m), MAX_PAGE);
+export const MAX_PAGE = AYAHS.reduce((max, ayah) => (ayah.page > max ? ayah.page : max), 1);
+export const MIN_PAGE = AYAHS.reduce((min, ayah) => (ayah.page < min ? ayah.page : min), MAX_PAGE);
 
-// Which juz a given absolute page belongs to (returns the first juz for a page)
 export function juzForPage(page: number): number {
-  const list = AYAHS_BY_PAGE.get(page);
-  return list?.[0]?.juz ?? 1;
+  return AYAHS_BY_PAGE.get(page)?.[0]?.juz ?? 1;
 }
 
-// Which juz a page range spans through
 export function juzsForPageRange(start: number, end: number): number[] {
-  const set = new Set<number>();
-  for (let p = start; p <= end; p++) {
-    const j = juzForPage(p);
-    if (j) set.add(j);
-  }
-  return Array.from(set).sort((a, b) => a - b);
+  const juzs = new Set<number>();
+  for (let page = start; page <= end; page += 1) juzs.add(juzForPage(page));
+  return Array.from(juzs).sort((a, b) => a - b);
 }
 
-// ---- Basmala detection ----
-// In the official KFGQPC hafs dataset only Fatiha 1:1 IS the Basmala —
-// other surahs' first ayahs do NOT embed it (the printed Basmala header is
-// not part of the ayah). We still detect by content so we're safe against
-// future dataset changes. Detection is encoding-robust: strips harakat AND
-// the small-mark range (U+06D6–U+06ED, e.g. the KFGQPC ۡ sukun) and folds
-// alef-wasla (ٱ) to plain alef before comparing.
 function skeleton(text: string): string {
   return text
     .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
@@ -144,20 +169,14 @@ function skeleton(text: string): string {
 }
 
 export function isBasmala(text: string): boolean {
-  const c = skeleton(text);
-  return c.startsWith("بسم") && c.includes("الله") && c.includes("الرحم");
+  const compact = skeleton(text);
+  return compact.startsWith("بسم") && compact.includes("الله") && compact.includes("الرحم");
 }
 
-// All ayahs minus any whose content is the Basmala. Used as the primary
-// pool for question generation across every mode so we never train users
-// to recognise the repeated Basmala text.
-export const NON_BASMALA_AYAHS: Ayah[] = AYAHS.filter((a) => !isBasmala(a.arabic));
+export const NON_BASMALA_AYAHS: Ayah[] = AYAHS.filter((ayah) => !isBasmala(ayah.arabic));
 
-// ---- Convenience surah-level helpers ----
 export function firstAyahOfSurah(surahNumber: number): Ayah | undefined {
-  const list = AYAHS_BY_SURAH.get(surahNumber);
-  // Skip a leading Basmala if it ever appears as the first ayah (Fatiha 1:1).
-  return list?.find((a) => !isBasmala(a.arabic));
+  return AYAHS_BY_SURAH.get(surahNumber)?.find((ayah) => !isBasmala(ayah.arabic));
 }
 
 export function lastAyahOfSurah(surahNumber: number): Ayah | undefined {
@@ -165,30 +184,25 @@ export function lastAyahOfSurah(surahNumber: number): Ayah | undefined {
   return list?.[list.length - 1];
 }
 
-// First ayah of a page, skipping any Basmala leader on that page.
 export function firstAyahOfPage(page: number): Ayah | undefined {
-  const list = AYAHS_BY_PAGE.get(page);
-  return list?.find((a) => !isBasmala(a.arabic));
+  return AYAHS_BY_PAGE.get(page)?.find((ayah) => !isBasmala(ayah.arabic));
 }
 
 export function lastAyahOfPage(page: number): Ayah | undefined {
   const list = AYAHS_BY_PAGE.get(page);
-  // Basmala never appears at the end of a page, but filter anyway for safety
-  for (let i = (list?.length ?? 0) - 1; i >= 0; i--) {
-    const a = list![i];
-    if (!isBasmala(a.arabic)) return a;
+  for (let index = (list?.length ?? 0) - 1; index >= 0; index -= 1) {
+    const ayah = list![index];
+    if (!isBasmala(ayah.arabic)) return ayah;
   }
   return undefined;
 }
 
-// Truncate an ayah to its first `maxWords` words for memorization-cue display.
 export function truncateAyahWords(text: string, maxWords = 7): string {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length <= maxWords) return text;
-  return words.slice(0, maxWords).join(" ") + " …";
+  return `${words.slice(0, maxWords).join(" ")} …`;
 }
 
 export function pageWithinJuz(absolutePage: number, juz: number): number {
-  const start = JUZ_START_PAGE[juz] ?? 1;
-  return Math.max(1, absolutePage - start + 1);
+  return Math.max(1, absolutePage - (JUZ_START_PAGE[juz] ?? 1) + 1);
 }

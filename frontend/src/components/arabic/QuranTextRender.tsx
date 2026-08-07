@@ -1,8 +1,8 @@
 /**
  * QuranTextRender — native implementation (Android / iOS)
  * ────────────────────────────────────────────────────────
- * Renders Qur'an verse text inside a Chromium-based WebView so the KFGQPC
- * HAFS font's full OpenType feature set (mark positioning, contextual
+ * Renders Qur'an verse text inside a Chromium-based WebView so Scheherazade
+ * New's full OpenType feature set (mark positioning, contextual
  * substitutions, ligatures) is applied by HarfBuzz exactly as the font was
  * designed — independent of vendor-specific quirks in the OS text stack
  * that RN's native <Text> is subject to.
@@ -24,11 +24,11 @@
  * (the browser IS Chromium already, so typography is identical there).
  */
 
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 
-import { HAFS_FONT_BASE64 } from "@/src/components/arabic/hafs-font-base64";
+import { SCHEHERAZADE_FONT_BASE64 } from "@/src/components/arabic/scheherazade-font-base64";
 import { ARABIC_VARIANTS, ArabicVariant, scaleVariant } from "@/src/theme/typography";
 
 interface QuranTextRenderProps {
@@ -37,6 +37,8 @@ interface QuranTextRenderProps {
   /** Per-user font-size scaling from Settings (1 = default). */
   scale?: number;
   color?: string;
+  /** Opaque host surface prevents a light WebView flash during load. */
+  backgroundColor?: string;
   textAlign?: "center" | "right" | "left";
   /** Clamp to N lines with an ellipsis (mirrors Text numberOfLines). */
   numberOfLines?: number;
@@ -52,6 +54,7 @@ function buildHtml(
   fontSize: number,
   lineHeight: number,
   color: string,
+  backgroundColor: string,
   align: string,
   paddingTop: number,
   paddingBottom: number,
@@ -65,11 +68,11 @@ function buildHtml(
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline';">
 <style>
-@font-face{font-family:'UthmanicHafs';src:url(data:font/ttf;base64,${HAFS_FONT_BASE64}) format('truetype');font-display:block;}
-html,body{margin:0;padding:0;background:transparent;overflow:hidden;}
+@font-face{font-family:'ScheherazadeNew';src:url(data:font/ttf;base64,${SCHEHERAZADE_FONT_BASE64}) format('truetype');font-display:block;}
+html,body{margin:0;padding:0;background:${backgroundColor};overflow:hidden;}
 *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;}
 .q{
-  font-family:'UthmanicHafs';
+  font-family:'ScheherazadeNew';
   direction:rtl;
   unicode-bidi:isolate;
   text-align:${align};
@@ -91,7 +94,12 @@ html,body{margin:0;padding:0;background:transparent;overflow:hidden;}
 <script>
 (function(){
   function report(){
-    var h = document.documentElement.scrollHeight || document.body.scrollHeight;
+    // documentElement.scrollHeight can equal the WebView viewport height,
+    // including a height left over from a previous long ayah.  Measure only
+    // the actual verse box instead: its line boxes plus the deliberately
+    // configured safe top/bottom padding.
+    var verse = document.querySelector('.q');
+    var h = verse ? Math.ceil(verse.getBoundingClientRect().height) : 0;
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(String(h));
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(report);
@@ -106,6 +114,7 @@ function QuranTextRenderImpl({
   variant = "ayah",
   scale = 1,
   color = "#1a1a1a",
+  backgroundColor = "transparent",
   textAlign,
   numberOfLines,
   testID,
@@ -117,6 +126,13 @@ function QuranTextRenderImpl({
   const minHeight = lineHeight + tokens.paddingTop + tokens.paddingBottom;
   const [height, setHeight] = useState(minHeight);
 
+  // A WebView can keep its previous long content height while a new, shorter
+  // verse is loading. Resetting to the current one-line minimum lets the next
+  // intrinsic measurement grow or shrink the card to the new verse only.
+  useEffect(() => {
+    setHeight(minHeight);
+  }, [children, minHeight]);
+
   const html = useMemo(
     () =>
       buildHtml(
@@ -124,12 +140,23 @@ function QuranTextRenderImpl({
         fontSize,
         lineHeight,
         color,
+        backgroundColor,
         align,
         tokens.paddingTop,
         tokens.paddingBottom,
         numberOfLines,
       ),
-    [children, fontSize, lineHeight, color, align, tokens.paddingTop, tokens.paddingBottom, numberOfLines],
+    [
+      children,
+      fontSize,
+      lineHeight,
+      color,
+      backgroundColor,
+      align,
+      tokens.paddingTop,
+      tokens.paddingBottom,
+      numberOfLines,
+    ],
   );
 
   const onMessage = useCallback((e: WebViewMessageEvent) => {
@@ -140,6 +167,9 @@ function QuranTextRenderImpl({
   return (
     <View pointerEvents="none" testID={testID} style={{ height: Math.max(height, minHeight), width: "100%" }}>
       <WebView
+        // A new verse gets a fresh document, so a delayed height message from
+        // a previous long verse cannot enlarge the next short question card.
+        key={children}
         source={{ html }}
         originWhitelist={["about:blank", "data:*"]}
         onMessage={onMessage}
@@ -153,8 +183,8 @@ function QuranTextRenderImpl({
         javaScriptEnabled
         domStorageEnabled={false}
         allowsLinkPreview={false}
-        style={{ flex: 1, backgroundColor: "transparent" }}
-        containerStyle={{ backgroundColor: "transparent" }}
+        style={{ flex: 1, backgroundColor }}
+        containerStyle={{ backgroundColor }}
       />
     </View>
   );

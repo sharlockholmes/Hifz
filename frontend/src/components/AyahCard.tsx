@@ -14,7 +14,7 @@ interface AyahCardProps {
  * Mushaf-style ayah display.
  *
  * Verse text renders through `QuranTextRender` — a Chromium (WebView)
- * pipeline on native for full KFGQPC OpenType fidelity, and the Text-based
+ * pipeline on native for full Scheherazade OpenType fidelity, and the Text-based
  * ArabicText engine on web (already Chromium). Typography tokens live in
  * `src/theme/typography.ts`; this card is intentionally a thin visual shell.
  */
@@ -35,7 +35,12 @@ export function AyahCard({ arabic, caption, testID, fontScale = 1 }: AyahCardPro
       {caption ? (
         <Text style={[styles.caption, { color: colors.textSecondary }]}>{caption}</Text>
       ) : null}
-      <QuranTextRender variant="ayah" scale={fontScale} color={colors.textPrimary}>
+      <QuranTextRender
+        variant="ayah"
+        scale={fontScale}
+        color={colors.textPrimary}
+        backgroundColor={colors.surfaceSecondary}
+      >
         {arabic}
       </QuranTextRender>
     </View>

@@ -1,8 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import DateTimePicker from "@react-native-community/datetimepicker";
 import { useEffect, useState } from "react";
 import {
-  Platform,
+  LayoutAnimation,
   Pressable,
   StyleSheet,
   Switch,
@@ -13,6 +12,7 @@ import {
 
 import { useTheme } from "@/src/context/ThemeContext";
 import { t } from "@/src/i18n";
+import { TimePickerModal } from "@/src/components/settings/TimePickerModal";
 import {
   applyReminderSettings,
   cancelAllReminders,
@@ -21,6 +21,7 @@ import {
   openSystemSettings,
   PermissionOutcome,
   REMINDER_MESSAGES,
+  normalizeWeekdays,
   requestReminderPermission,
   Weekday,
 } from "@/src/notifications/reminders";
@@ -72,17 +73,18 @@ export function ReminderSection({ enabled, weekdays, hour, minute, onChange }: P
     })();
   }, [enabled, weekdays.join(","), hour, minute, perm?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const isEveryDay = weekdays.length === 7;
+  const selectedWeekdays = normalizeWeekdays(weekdays);
+  const isEveryDay = selectedWeekdays.length === DAY_ORDER.length;
   const canRequest = perm?.status !== "granted" && perm?.canAskAgain !== false;
   const permissionBlocked = perm?.status !== "granted" && perm?.canAskAgain === false;
 
   const toggleDay = (day: Weekday) => {
-    const has = weekdays.includes(day);
-    const next = has ? weekdays.filter((d) => d !== day) : [...weekdays, day].sort();
+    const has = selectedWeekdays.includes(day);
+    const next = has ? selectedWeekdays.filter((d) => d !== day) : [...selectedWeekdays, day].sort();
     onChange({ weekdays: next });
   };
 
-  const setEveryDay = () => onChange({ weekdays: [1, 2, 3, 4, 5, 6, 7] });
+  const setEveryDay = () => onChange({ weekdays: isEveryDay ? [] : [...DAY_ORDER] });
 
   const onMasterToggle = async (v: boolean) => {
     if (v && perm?.status !== "granted") {
@@ -96,39 +98,34 @@ export function ReminderSection({ enabled, weekdays, hour, minute, onChange }: P
       }
     }
     if (!v) setDidAttemptEnable(false);
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     onChange({ enabled: v });
   };
 
   return (
-    <View
-      style={[
-        styles.section,
-        {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
-        },
-      ]}
-    >
+    <View style={styles.section}>
       {/* Master toggle row */}
-      <View style={styles.rowTop}>
+      <View style={styles.header}>
         <View style={[styles.iconTile, { backgroundColor: colors.primaryMuted }]}>
           <Ionicons name="notifications" size={20} color={colors.primary} />
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: colors.textPrimary }]}>
-            {t("settings.reminder.title")}
-          </Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+        <View style={styles.headerContent}>
+          <View style={styles.titleRow}>
+            <Text style={[styles.title, { color: colors.textPrimary }]}>
+              {t("settings.reminder.title")}
+            </Text>
+            <Switch
+              testID="reminder-master-toggle"
+              value={enabled && perm?.status === "granted"}
+              onValueChange={onMasterToggle}
+              thumbColor={enabled ? colors.primary : colors.surfaceElevated}
+              trackColor={{ false: colors.border, true: colors.primaryMuted }}
+            />
+          </View>
+          <Text numberOfLines={2} style={[styles.subtitle, { color: colors.textSecondary }]}>
             {t("settings.reminder.subtitle")}
           </Text>
         </View>
-        <Switch
-          testID="reminder-master-toggle"
-          value={enabled && perm?.status === "granted"}
-          onValueChange={onMasterToggle}
-          thumbColor={enabled ? colors.primary : "#f4f4f4"}
-          trackColor={{ false: colors.border, true: colors.primaryMuted }}
-        />
       </View>
 
       {/* Permission banner (only when needed) */}
@@ -164,7 +161,7 @@ export function ReminderSection({ enabled, weekdays, hour, minute, onChange }: P
             }}
             style={[styles.permBtn, { backgroundColor: colors.secondary }]}
           >
-            <Text style={{ color: "#241800", fontWeight: "700", fontSize: 12 }}>
+            <Text style={{ color: colors.textOnAccent, fontWeight: "700", fontSize: 12 }}>
               {permissionBlocked
                 ? t("settings.reminder.permissionSettingsCta")
                 : t("settings.reminder.permissionCta")}
@@ -203,7 +200,7 @@ export function ReminderSection({ enabled, weekdays, hour, minute, onChange }: P
               </Text>
             </Pressable>
             {DAY_ORDER.map((day, i) => {
-              const active = weekdays.includes(day);
+              const active = selectedWeekdays.includes(day);
               return (
                 <Pressable
                   key={day}
@@ -230,6 +227,14 @@ export function ReminderSection({ enabled, weekdays, hour, minute, onChange }: P
               );
             })}
           </View>
+          {selectedWeekdays.length === 0 ? (
+            <View style={styles.noDaysRow}>
+              <Ionicons name="information-circle-outline" size={14} color={colors.warning} />
+              <Text style={[styles.noDaysText, { color: colors.warning }]}>
+                {t("settings.reminder.noDaysWarning")}
+              </Text>
+            </View>
+          ) : null}
 
           {/* Time */}
           <Text style={[styles.blockLabel, { color: colors.textSecondary, marginTop: 16 }]}>
@@ -252,30 +257,6 @@ export function ReminderSection({ enabled, weekdays, hour, minute, onChange }: P
             </Text>
             <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
           </TouchableOpacity>
-          {showTimePicker ? (
-            <DateTimePicker
-              testID="reminder-time-picker"
-              value={buildDate(hour, minute)}
-              mode="time"
-              is24Hour
-              display={Platform.OS === "ios" ? "spinner" : "default"}
-              onChange={(event, date) => {
-                if (Platform.OS !== "ios") setShowTimePicker(false);
-                if (event.type === "dismissed" || !date) return;
-                onChange({ hour: date.getHours(), minute: date.getMinutes() });
-              }}
-            />
-          ) : null}
-          {Platform.OS === "ios" && showTimePicker ? (
-            <TouchableOpacity
-              onPress={() => setShowTimePicker(false)}
-              style={[styles.iosDoneBtn, { backgroundColor: colors.primary }]}
-            >
-              <Text style={{ color: colors.textOnPrimary, fontWeight: "700" }}>
-                Tamam
-              </Text>
-            </TouchableOpacity>
-          ) : null}
 
           {/* Preview */}
           <View
@@ -309,42 +290,59 @@ export function ReminderSection({ enabled, weekdays, hour, minute, onChange }: P
             </Text>
           </View>
 
-          {scheduledCount > 0 ? (
-            <Text style={[styles.countHint, { color: colors.textSecondary }]}>
-              {t("settings.reminder.countHint", { count: scheduledCount })}
-            </Text>
-          ) : null}
+          <Text style={[styles.countHint, { color: colors.textSecondary }]}>
+            {selectedWeekdays.length === 0
+              ? t("settings.reminder.noDaysHint")
+              : t("settings.reminder.countHint", { count: scheduledCount })}
+          </Text>
         </View>
       ) : null}
+      <TimePickerModal
+        visible={showTimePicker}
+        hour={hour}
+        minute={minute}
+        onCancel={() => setShowTimePicker(false)}
+        onSave={(time) => {
+          onChange(time);
+          setShowTimePicker(false);
+        }}
+      />
     </View>
   );
 }
 
-function buildDate(hour: number, minute: number): Date {
-  const d = new Date();
-  d.setHours(hour, minute, 0, 0);
-  return d;
-}
-
 const styles = StyleSheet.create({
   section: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 16,
-    marginBottom: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  rowTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  headerContent: {
+    flex: 1,
+    minWidth: 0,
+  },
+  titleRow: {
+    minHeight: 30,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
   iconTile: {
-    width: 44,
-    height: 44,
+    width: 42,
+    height: 42,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
-  title: { fontSize: 15, fontWeight: "700" },
+  title: { flexShrink: 1, fontSize: 15, fontWeight: "700", lineHeight: 20 },
   subtitle: { fontSize: 12, marginTop: 2, lineHeight: 16 },
   permBanner: {
-    marginTop: 14,
+    marginTop: 12,
     borderRadius: 14,
     borderWidth: 1,
     padding: 12,
@@ -359,7 +357,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
   },
-  body: { marginTop: 14 },
+  body: { marginTop: 12 },
   blockLabel: {
     fontSize: 11,
     fontWeight: "700",
@@ -369,19 +367,25 @@ const styles = StyleSheet.create({
   },
   daysRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   dayChip: {
+    height: 38,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 0,
     borderRadius: 10,
     borderWidth: 1,
+    justifyContent: "center",
   },
   dayPill: {
+    height: 38,
     paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingVertical: 0,
     borderRadius: 10,
     borderWidth: 1,
     minWidth: 42,
     alignItems: "center",
+    justifyContent: "center",
   },
+  noDaysRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 8 },
+  noDaysText: { fontSize: 11, fontWeight: "600" },
   timeBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -396,13 +400,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "700",
     letterSpacing: 1,
-  },
-  iosDoneBtn: {
-    alignSelf: "flex-end",
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderRadius: 10,
-    marginTop: 8,
   },
   preview: {
     marginTop: 16,
