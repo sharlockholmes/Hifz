@@ -14,6 +14,10 @@ import {
   truncateAyahWords,
 } from "@/src/data/ayahs";
 import { Question, QuizMode } from "@/src/types";
+import {
+  hifzJuzPageForMushafPage,
+  standardHifzMushafPagesForJuz,
+} from "@/src/utils/hifz-juz-page";
 import { AyahScope, allQuranScope } from "@/src/utils/memorization-range";
 
 /**
@@ -42,6 +46,36 @@ for (const [juz, list] of AYAHS_BY_JUZ.entries()) {
 }
 function pagesOfJuz(juz: number): number[] {
   return PAGES_BY_JUZ.get(juz) || [];
+}
+
+interface PageQuizReference {
+  juz: number;
+  page: number;
+  rel: number;
+}
+
+/**
+ * Use the canonical twenty-page bands for standard juz page questions.
+ * Raw juz metadata is retained only for juz 30 so its established special
+ * behaviour is not changed. Dönüş Modu never calls this helper.
+ */
+function pagesForHifzPageQuiz(scope: AyahScope): number[] {
+  const allowedPages = new Set<number>();
+  for (const juz of scope.juzs) {
+    const standardPages = standardHifzMushafPagesForJuz(juz);
+    const pages = standardPages ?? (juz === 30 ? pagesOfJuz(juz) : []);
+    for (const page of pages) allowedPages.add(page);
+  }
+  return scope.pages.filter((page) => allowedPages.has(page));
+}
+
+/** Build a label coordinate from the Mushaf page, not a boundary ayah's juz. */
+function pageQuizReference(page: number, fallbackJuz: number): PageQuizReference {
+  const hifzCoordinate = hifzJuzPageForMushafPage(page);
+  if (hifzCoordinate) {
+    return { juz: hifzCoordinate.juz, page, rel: hifzCoordinate.pageNumber };
+  }
+  return { juz: fallbackJuz, page, rel: pageWithinJuz(page, fallbackJuz) };
 }
 
 /** Cache: precomputed "second half" tail text per ayah. */
@@ -467,7 +501,7 @@ function genPageStartJuz30DonusModu(
 }
 
 function genPageStartFromPages(scope: AyahScope): Question | null {
-  const pages = scope.pages;
+  const pages = pagesForHifzPageQuiz(scope);
   if (pages.length < 2) return null;
   const askByAyah = Math.random() < 0.7;
 
@@ -475,13 +509,12 @@ function genPageStartFromPages(scope: AyahScope): Question | null {
     const page = rand(pages);
     const correctAyah = firstAyahOfPage(page);
     if (!correctAyah) return null;
-    const correctRel = pageWithinJuz(page, correctAyah.juz);
-    const correct = { juz: correctAyah.juz, page, rel: correctRel };
+    const correct = pageQuizReference(page, correctAyah.juz);
+    const correctRel = correct.rel;
     const wrongPages = pickDistractors(pages, page, 3);
     const distractors = wrongPages.map((p) => {
       const sample = firstAyahOfPage(p);
-      const j = sample?.juz ?? correctAyah.juz;
-      return { juz: j, page: p, rel: pageWithinJuz(p, j) };
+      return pageQuizReference(p, sample?.juz ?? correct.juz);
     });
     const { options, correctIndex } = buildOptions(
       correct,
@@ -497,14 +530,15 @@ function genPageStartFromPages(scope: AyahScope): Question | null {
       promptCaption: "SAYFA BAŞI AYETİ",
       options,
       correctIndex,
-      explanation: `${correctAyah.juz}. Cüz, ${correctRel}. Sayfa — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
+      explanation: `${correct.juz}. Cüz, ${correctRel}. Sayfa — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
     };
   }
 
   const page = rand(pages);
   const correct = firstAyahOfPage(page);
   if (!correct) return null;
-  const rel = pageWithinJuz(page, correct.juz);
+  const reference = pageQuizReference(page, correct.juz);
+  const rel = reference.rel;
   const otherFirsts = pages
     .filter((p) => p !== page)
     .map((p) => firstAyahOfPage(p)!)
@@ -519,11 +553,11 @@ function genPageStartFromPages(scope: AyahScope): Question | null {
     id: uid(),
     mode: "page_start",
     ayahId: correct.id,
-    prompt: `${correct.juz}. Cüzün ${rel}. Sayfasının başlangıç ayeti hangisidir?`,
-    promptCaption: `${correct.juz}. CÜZ · ${rel}. SAYFA`,
+    prompt: `${reference.juz}. Cüzün ${rel}. Sayfasının başlangıç ayeti hangisidir?`,
+    promptCaption: `${reference.juz}. CÜZ · ${rel}. SAYFA`,
     options,
     correctIndex,
-    explanation: `${correct.juz}. Cüz ${rel}. Sayfa başı: ${correct.surahName} ${correct.ayahNumber}`,
+    explanation: `${reference.juz}. Cüz ${rel}. Sayfa başı: ${correct.surahName} ${correct.ayahNumber}`,
   };
 }
 
@@ -576,7 +610,8 @@ function genPageStartJuz30Surahs(): Question | null {
 
 function genPageStartJuzPages(juz: number): Question | null {
   const juzAyahs = AYAHS_BY_JUZ.get(juz) || [];
-  const juzPages = Array.from(new Set(juzAyahs.map((a) => a.page)));
+  const juzPages = (standardHifzMushafPagesForJuz(juz) ?? pagesOfJuz(juz))
+    .filter((page) => AYAHS_BY_PAGE.has(page));
   if (juzPages.length < 4) return null;
   const scope: AyahScope = {
     isAll: false,
@@ -688,7 +723,7 @@ function genPageEndJuz30DonusModu(
 }
 
 function genPageEndFromPages(scope: AyahScope): Question | null {
-  const pages = scope.pages;
+  const pages = pagesForHifzPageQuiz(scope);
   if (pages.length < 2) return null;
   const askByAyah = Math.random() < 0.7;
 
@@ -696,13 +731,12 @@ function genPageEndFromPages(scope: AyahScope): Question | null {
     const page = rand(pages);
     const correctAyah = lastAyahOfPage(page);
     if (!correctAyah) return null;
-    const correctRel = pageWithinJuz(page, correctAyah.juz);
-    const correct = { juz: correctAyah.juz, page, rel: correctRel };
+    const correct = pageQuizReference(page, correctAyah.juz);
+    const correctRel = correct.rel;
     const wrongPages = pickDistractors(pages, page, 3);
     const distractors = wrongPages.map((p) => {
       const sample = lastAyahOfPage(p);
-      const j = sample?.juz ?? correctAyah.juz;
-      return { juz: j, page: p, rel: pageWithinJuz(p, j) };
+      return pageQuizReference(p, sample?.juz ?? correct.juz);
     });
     const { options, correctIndex } = buildOptions(
       correct,
@@ -718,14 +752,15 @@ function genPageEndFromPages(scope: AyahScope): Question | null {
       promptCaption: "SAYFA SONU AYETİ",
       options,
       correctIndex,
-      explanation: `${correctAyah.juz}. Cüz, ${correctRel}. Sayfa — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
+      explanation: `${correct.juz}. Cüz, ${correctRel}. Sayfa — ${correctAyah.surahName} ${correctAyah.ayahNumber}`,
     };
   }
 
   const page = rand(pages);
   const correct = lastAyahOfPage(page);
   if (!correct) return null;
-  const rel = pageWithinJuz(page, correct.juz);
+  const reference = pageQuizReference(page, correct.juz);
+  const rel = reference.rel;
   const otherLasts = pages
     .filter((p) => p !== page)
     .map((p) => lastAyahOfPage(p)!)
@@ -740,11 +775,11 @@ function genPageEndFromPages(scope: AyahScope): Question | null {
     id: uid(),
     mode: "page_end",
     ayahId: correct.id,
-    prompt: `${correct.juz}. Cüzün ${rel}. Sayfasının bitiş ayeti hangisidir?`,
-    promptCaption: `${correct.juz}. CÜZ · ${rel}. SAYFA`,
+    prompt: `${reference.juz}. Cüzün ${rel}. Sayfasının bitiş ayeti hangisidir?`,
+    promptCaption: `${reference.juz}. CÜZ · ${rel}. SAYFA`,
     options,
     correctIndex,
-    explanation: `${correct.juz}. Cüz ${rel}. Sayfa sonu: ${correct.surahName} ${correct.ayahNumber}`,
+    explanation: `${reference.juz}. Cüz ${rel}. Sayfa sonu: ${correct.surahName} ${correct.ayahNumber}`,
   };
 }
 
@@ -797,7 +832,8 @@ function genPageEndJuz30Surahs(): Question | null {
 
 function genPageEndJuzPages(juz: number): Question | null {
   const juzAyahs = AYAHS_BY_JUZ.get(juz) || [];
-  const juzPages = Array.from(new Set(juzAyahs.map((a) => a.page)));
+  const juzPages = (standardHifzMushafPagesForJuz(juz) ?? pagesOfJuz(juz))
+    .filter((page) => AYAHS_BY_PAGE.has(page));
   if (juzPages.length < 4) return null;
   const scope: AyahScope = {
     isAll: false,

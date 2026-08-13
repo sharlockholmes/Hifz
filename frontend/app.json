@@ -3,7 +3,7 @@
     "name": "Hıfz",
     "slug": "hafizlik-sinav-hazirlik",
     "owner": "sherlockholmes2006",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "orientation": "default",
     "icon": "./assets/images/hifz-icon.png",
     "scheme": "hafizliksinav",
@@ -24,7 +24,7 @@
       },
       "edgeToEdgeEnabled": true,
       "package": "com.gulstudios.hifz",
-      "versionCode": 3,
+      "versionCode": 4,
       "permissions": [
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE",
@@ -45,12 +45,12 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/hifz-icon.png",
-          "imageWidth": 160,
+          "image": "./assets/images/hifz-splash-mark.png",
+          "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#F7F0E4",
           "dark": {
-            "image": "./assets/images/hifz-icon.png",
+            "image": "./assets/images/hifz-splash-mark.png",
             "backgroundColor": "#0B1210"
           }
         }

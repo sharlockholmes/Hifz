@@ -8,8 +8,8 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
-import { useEffect, useMemo } from "react";
-import { View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { InteractionManager, Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -17,14 +17,15 @@ import { ArabicFontProvider } from "@/src/context/ArabicFontContext";
 import { ThemeProvider, useTheme } from "@/src/context/ThemeContext";
 import { useIconFonts } from "@/src/hooks/use-icon-fonts";
 import { useQuranFont } from "@/src/hooks/use-quran-font";
-import { adManager } from "@/src/ads/AdManager";
-import { hydratePremium } from "@/src/premium";
 
 // Keep the native splash visible from cold start until icon fonts register.
 // Required because @expo/vector-icons' componentDidMount fallback fires
 // Font.loadAsync against a broken vendor path if any <Icon> mounts before
 // the family is registered — which throws on Android Expo Go.
-SplashScreen.preventAutoHideAsync();
+// Keep the native exit animation subtle: this is only the hand-off to the
+// first themed React frame, never an artificial minimum splash duration.
+SplashScreen.setOptions({ duration: 160, fade: true });
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootStack() {
   const { colors, mode } = useTheme();
@@ -75,39 +76,55 @@ function RootStack() {
   );
 }
 
-// Wrapper that fills the root view with the active theme background so the
-// area BEHIND the navigator (visible during transition swaps) is never white.
-function Background({ children }: { children: React.ReactNode }) {
+// This boundary only mounts after persisted settings have hydrated because
+// ThemeProvider holds its children until then. Hiding from the first layout
+// therefore guarantees a themed, non-empty frame directly after the native
+// splash rather than racing font readiness against settings hydration.
+function StartupReadyBoundary({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
-  return <View style={{ flex: 1, backgroundColor: colors.background }}>{children}</View>;
+  const splashHidden = useRef(false);
+
+  const onLayout = useCallback(() => {
+    if (splashHidden.current) return;
+    splashHidden.current = true;
+    requestAnimationFrame(() => {
+      SplashScreen.hideAsync().catch(() => {});
+    });
+  }, []);
+
+  // Premium and ads are currently disabled/no-op. Keep their future boot
+  // wiring, but never compete with settings hydration or the first frame.
+  useEffect(() => {
+    const task = InteractionManager.runAfterInteractions(() => {
+      void Promise.all([
+        import("@/src/premium"),
+        import("@/src/ads/AdManager"),
+      ]).then(async ([premium, ads]) => {
+        await premium.hydratePremium();
+        await ads.adManager.bootstrap();
+      }).catch(() => {});
+    });
+    return () => task.cancel();
+  }, []);
+
+  return (
+    <View
+      onLayout={onLayout}
+      style={{ flex: 1, backgroundColor: colors.background }}
+    >
+      {children}
+    </View>
+  );
 }
 
 export default function RootLayout() {
   const [iconsLoaded, iconsError] = useIconFonts();
-  const [arabicLoaded, arabicError] = useQuranFont();
+  // Native Quran text is rendered by the WebView's embedded Scheherazade
+  // asset, so registering the same 331 KB font natively must not block the
+  // Android launch. Web keeps the native Text fallback registration.
+  const [arabicLoaded, arabicError] = useQuranFont(Platform.OS === "web");
   const loaded = iconsLoaded && arabicLoaded;
   const error = iconsError || arabicError;
-
-  useEffect(() => {
-    if (loaded || error) {
-      SplashScreen.hideAsync();
-    }
-  }, [loaded, error]);
-
-  // Boot premium + ads infrastructure once at cold start.
-  // Both are no-ops today (feature flags OFF) but wiring them here means
-  // no further code changes are needed when the flags flip.
-  useEffect(() => {
-    let mounted = true;
-    (async () => {
-      await hydratePremium();
-      if (!mounted) return;
-      await adManager.bootstrap();
-    })();
-    return () => {
-      mounted = false;
-    };
-  }, []);
 
   if (!loaded && !error) return null;
 
@@ -116,9 +133,9 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <ThemeProvider>
           <ArabicFontProvider>
-            <Background>
+            <StartupReadyBoundary>
               <RootStack />
-            </Background>
+            </StartupReadyBoundary>
           </ArabicFontProvider>
         </ThemeProvider>
       </SafeAreaProvider>

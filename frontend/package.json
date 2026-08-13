@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "main": "expo-router/entry",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "scripts": {
     "preinstall": "node ./scripts/check-pkg.js",
     "start": "expo start",
@@ -11,6 +11,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "verify:quran-production": "node ./scripts/verify-production-quran-integration.mjs",
+    "verify:hifz-page-order": "node ./scripts/verify-hifz-juz-page-order.cjs",
     "verify:reminders": "node ./scripts/verify-reminder-scheduling.mjs"
   },
   "dependencies": {

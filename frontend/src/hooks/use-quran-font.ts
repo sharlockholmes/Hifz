@@ -10,4 +10,6 @@ const FONT_ASSETS = {
   [QURAN_FONT]: require("../../assets/fonts/ScheherazadeNew-Regular.ttf"),
 };
 
-export const useQuranFont = (): readonly [boolean, Error | null] => useFonts(FONT_ASSETS);
+export const useQuranFont = (
+  enabled = true,
+): readonly [boolean, Error | null] => useFonts(enabled ? FONT_ASSETS : {});

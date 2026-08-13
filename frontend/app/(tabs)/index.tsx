@@ -87,10 +87,7 @@ export default function Home() {
         {/* Greeting */}
         <View style={styles.greetingRow}>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.eyebrow, { color: colors.primary }]}>{t("greeting.eyebrow")}</Text>
-            <Text style={[styles.greeting, { color: colors.textPrimary }]}>
-              {t("greeting.hello")}
-            </Text>
+            <Text style={[styles.greeting, { color: colors.primary }]}>{t("greeting.eyebrow")}</Text>
             <Text style={[styles.subGreeting, { color: colors.textSecondary }]}>
               {t("greeting.subtitle")}
             </Text>

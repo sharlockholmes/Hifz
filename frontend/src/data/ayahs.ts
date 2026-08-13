@@ -5,6 +5,7 @@
 import locationMetadataData from "./quran-location-metadata.json";
 import quranpediaData from "./quranpedia-hafs-v22.json";
 
+import { hifzJuzPageForMushafPage } from "@/src/utils/hifz-juz-page";
 import { applyQuranMedAnnotations } from "@/src/utils/quran-med-annotation";
 
 export interface Ayah {
@@ -204,5 +205,10 @@ export function truncateAyahWords(text: string, maxWords = 7): string {
 }
 
 export function pageWithinJuz(absolutePage: number, juz: number): number {
+  const hifzCoordinate = hifzJuzPageForMushafPage(absolutePage);
+  if (hifzCoordinate?.juz === juz) return hifzCoordinate.pageNumber;
+
+  // Keep the pre-existing fallback for the non-standard page-1 and juz-30
+  // paths. Juz 30 quiz questions keep their dedicated surah-based behaviour.
   return Math.max(1, absolutePage - (JUZ_START_PAGE[juz] ?? 1) + 1);
 }

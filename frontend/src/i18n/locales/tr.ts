@@ -32,9 +32,9 @@ export const tr = {
     seconds: "sn",
   },
   greeting: {
-    eyebrow: "HAFIZLIK",
+    eyebrow: "HIFZ",
     hello: "Esselamü Aleyküm",
-    subtitle: "Bugün hafızanı pekiştirme zamanı.",
+    subtitle: "Şimdi hafızanı pekiştirme zamanı.",
     streakDays: "{{count}} gün",
   },
   home: {
