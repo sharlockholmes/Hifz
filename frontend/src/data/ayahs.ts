@@ -7,6 +7,7 @@ import quranpediaData from "./quranpedia-hafs-v22.json";
 
 import { hifzJuzPageForMushafPage } from "@/src/utils/hifz-juz-page";
 import { applyQuranMedAnnotations } from "@/src/utils/quran-med-annotation";
+import { markStartup } from "@/src/utils/startup-profile";
 
 export interface Ayah {
   id: string;
@@ -48,6 +49,7 @@ interface LocationMetadataData {
   surahs: RawSurah[];
   ayahs: LocationMetadataAyah[];
 }
+markStartup("Quran module evaluation started");
 
 interface QuranpediaAyah {
   surah: number;
@@ -120,6 +122,7 @@ export const AYAHS: Ayah[] = locationMetadata.ayahs.map((locationAyah) => {
   };
 });
 
+markStartup("Quran index and med annotations ready");
 export const AYAH_BY_ID = new Map<string, Ayah>(AYAHS.map((ayah) => [ayah.id, ayah]));
 
 export const AYAHS_BY_SURAH = new Map<number, Ayah[]>();

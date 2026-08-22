@@ -31,6 +31,17 @@ export const tr = {
     minutes: "dk",
     seconds: "sn",
   },
+  walkthrough: {
+    skip: "Atla", next: "Devam", finish: "Başla",
+    stepLabel: "{{current}} / {{total}}. adım",
+    rangeTitle: "Ezber Aralığını Seç",
+    rangeBody: "Soruların hangi cüz veya surelerden geleceğini belirle.",
+    modeTitle: "Çalışma Modunu Seç",
+    modeBody: "7 farklı çalışma moduyla hafızanı pekiştir.",
+    progressTitle: "İlerlemeni Takip Et",
+    progressBody: "İstatistiklerini ve yanlışlarını Hata Defteri'nden takip et.",
+  },
+
   greeting: {
     eyebrow: "HIFZ",
     hello: "Esselamü Aleyküm",
@@ -131,6 +142,15 @@ export const tr = {
 
     aboutTitle: "Hakkında",
     aboutVersion: "Hıfz · v1.1.0",
+    appTitle: "Uygulama",
+    walkthroughTitle: "Uygulamayı Tanı",
+    walkthroughSubtitle: "Kısa tanıtımı yeniden görüntüle.",
+    reviewTitle: "HIFZ'i Değerlendir",
+    reviewSubtitle: "Görüşlerinle HIFZ'in gelişmesine destek ol.",
+    supportTitle: "Destek ve Geri Bildirim",
+    websiteTitle: "GÜL STUDIOS Web Sitesi",
+    emailTitle: "E-posta ile destek al",
+    linkError: "Bağlantı açılamadı. Lütfen daha sonra tekrar dene.",
     aboutDesc:
       "Tam Kuran-ı Kerim veritabanı (114 sure, 30 cüz, 604 sayfa) ile geliştirilmiştir.",
 
@@ -304,6 +324,8 @@ export const tr = {
     home: "Ana Sayfa",
     stats: "İstatistik",
     mistakes: "Hata Defteri",
+    page: "Sayfa",
+    pageAccessibility: "Sayfa Başları ve Sonları",
     settings: "Ayarlar",
   },
   modes: {

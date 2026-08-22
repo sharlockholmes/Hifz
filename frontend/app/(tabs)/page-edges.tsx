@@ -1,0 +1,167 @@
+
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ScreenHeader } from "@/src/components/Common";
+import { useTheme } from "@/src/context/ThemeContext";
+import {
+  PAGE_EDGE_JUZS,
+  parsePageEdgeOrder,
+} from "@/src/features/page-edges/config";
+import { OrderModeSelector } from "@/src/features/page-edges/OrderModeSelector";
+import {
+  RESPONSIVE_CONTENT_MAX_WIDTH,
+  RESPONSIVE_SCREEN_CONTENT,
+  TAB_SCREEN_CONTENT_BOTTOM_PADDING,
+} from "@/src/theme/layout";
+
+const GAP = 10;
+const HORIZONTAL_PADDING = 20;
+
+export default function PageEdgesJuzSelectionScreen() {
+  const { colors, mode } = useTheme();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ order?: string }>();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const [order, setOrder] = useState(() => parsePageEdgeOrder(params.order));
+
+  const usableWidth = Math.min(
+    width - insets.left - insets.right,
+    RESPONSIVE_CONTENT_MAX_WIDTH,
+  ) - HORIZONTAL_PADDING * 2;
+  const columns = 3;
+  const itemWidth = (usableWidth - GAP * (columns - 1)) / columns;
+
+  return (
+    <SafeAreaView edges={["top", "left", "right"]} style={[styles.safe, { backgroundColor: colors.background }]}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, RESPONSIVE_SCREEN_CONTENT, { paddingBottom: TAB_SCREEN_CONTENT_BOTTOM_PADDING }]}
+      >
+        <ScreenHeader title="Sayfa Başları / Sonları" />
+        <Text style={[styles.description, { color: colors.textSecondary }]}>
+          Cüzlerin sayfa başlarını ve sonlarını birlikte çalış.
+        </Text>
+
+        <OrderModeSelector value={order} onChange={setOrder} />
+
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Cüz Seç</Text>
+          <View style={[styles.rangeBadge, { backgroundColor: colors.primaryMuted, borderColor: colors.borderSoft }]}>
+            <Text style={[styles.rangeBadgeText, { color: colors.warning }]}>1–29</Text>
+          </View>
+        </View>
+        <View style={styles.grid}>
+          {PAGE_EDGE_JUZS.map((juz) => (
+            <Pressable
+              key={juz}
+              accessibilityRole="button"
+              accessibilityLabel={juz + ". Cüzü aç, 20 sayfa"}
+              onPress={() => router.push({
+                pathname: "/page-edges/[juz]",
+                params: { juz: String(juz), order },
+              } as never)}
+              style={({ pressed }) => [
+                styles.juzCard,
+                {
+                  width: itemWidth,
+                  backgroundColor: pressed ? colors.surfaceElevated : colors.card,
+                  borderColor: pressed ? colors.primary : colors.border,
+                  shadowColor: mode === "dark" ? "#000" : colors.shadow,
+                  shadowOpacity: pressed ? 0.16 : 0.09,
+                  elevation: pressed ? 4 : 2,
+                  transform: [{ scale: pressed ? 0.98 : 1 }],
+                },
+              ]}
+            >
+              <View
+                pointerEvents="none"
+                style={[styles.cornerDetail, { borderColor: colors.warning }]}
+              />
+              <Text style={[styles.juzNumber, { color: colors.primary }]}>
+                {String(juz).padStart(2, "0")}
+              </Text>
+              <Text style={[styles.juzLabel, { color: colors.textSecondary }]}>CÜZ</Text>
+              <Text style={[styles.pageCount, { color: colors.textMuted }]}>20 sayfa</Text>
+            </Pressable>
+          ))}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  content: { padding: HORIZONTAL_PADDING },
+  description: { marginTop: -2, marginBottom: 12, fontSize: 13, lineHeight: 19 },
+  sectionHeader: {
+    marginTop: 18,
+    marginBottom: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  sectionTitle: { fontSize: 17, lineHeight: 22, fontWeight: "700" },
+  rangeBadge: {
+    minWidth: 42,
+    minHeight: 24,
+    paddingHorizontal: 9,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rangeBadgeText: { fontSize: 11, lineHeight: 15, fontWeight: "800", letterSpacing: 0.35 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
+  juzCard: {
+    minHeight: 112,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 12,
+    overflow: "visible",
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  cornerDetail: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    width: 14,
+    height: 14,
+    borderTopWidth: 1,
+    borderRightWidth: 1,
+    borderTopRightRadius: 4,
+    opacity: 0.26,
+  },
+  juzNumber: {
+    fontSize: 29,
+    lineHeight: 34,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+    textAlign: "center",
+    fontVariant: ["tabular-nums"],
+  },
+  juzLabel: {
+    marginTop: -1,
+    fontSize: 10,
+    lineHeight: 14,
+    fontWeight: "800",
+    letterSpacing: 1.7,
+    textAlign: "center",
+  },
+  pageCount: { marginTop: 5, fontSize: 11, lineHeight: 15, fontWeight: "600", textAlign: "center" },
+});

@@ -130,6 +130,8 @@ export interface AppSettings {
    *  range too. When false (default), distractors can be pulled from
    *  the entire Quran so the four options are always distinct. */
   strictDistractors: boolean;
+  /** Three-step introduction is shown only to a new install. */
+  walkthroughCompleted: boolean;
   /** Local reminder ("Tekrarı Hatırlat") — off by default, no
    *  permission requested until the user explicitly enables it. */
   reminder: {
@@ -143,13 +145,14 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  themeMode: "system",
+  themeMode: "light",
   darkThemeStyle: "hifz-green",
   fontScale: 1,
   soundEnabled: true,
   memorizationRange: DEFAULT_MEMORIZATION_RANGE,
   revisionCycle: DEFAULT_REVISION_CYCLE,
   strictDistractors: false,
+  walkthroughCompleted: false,
   reminder: {
     enabled: false,
     weekdays: [],

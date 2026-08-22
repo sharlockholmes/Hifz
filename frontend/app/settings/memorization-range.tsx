@@ -164,7 +164,7 @@ export default function MemorizationRangeScreen() {
         <SettingSection title={t("settings.memorizationRange.generalHeader")}>
           {renderKindGroup(GENERAL_KINDS)}
         </SettingSection>
-        <SettingSection title={t("settings.memorizationRange.juzHeader")}>
+        <SettingSection>
           {renderKindGroup(JUZ_KINDS)}
         </SettingSection>
 

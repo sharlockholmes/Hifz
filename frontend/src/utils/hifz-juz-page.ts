@@ -1,6 +1,8 @@
 export const STANDARD_HIFZ_PAGES_PER_JUZ = 20;
 export const LAST_STANDARD_HIFZ_JUZ = 29;
 
+export type JuzPageOrderMode = "hifz" | "normal";
+
 export interface HifzJuzPageCoordinate {
   juz: number;
   /** Hafizlik convention: 1 is the last page, 20 is the first page. */
@@ -63,7 +65,7 @@ export function hifzJuzPageForMushafPage(
   };
 }
 
-/** Inverse mapping used by deterministic regression tests and future callers. */
+/** Inverse mapping used by quizzes and deterministic regression tests. */
 export function mushafPageForHifzJuzPage(
   juz: number,
   pageNumber: number,
@@ -74,4 +76,30 @@ export function mushafPageForHifzJuzPage(
   }
   const realIndex = STANDARD_HIFZ_PAGES_PER_JUZ + 1 - pageNumber;
   return range.first + realIndex - 1;
+}
+
+/**
+ * Resolve a user-facing page number without duplicating the established hifz
+ * mapping. Normal order walks the same canonical twenty-page band forward;
+ * hifz order delegates to the production inverse helper above.
+ */
+export function mushafPageForJuzDisplayPage(
+  juz: number,
+  displayPage: number,
+  orderMode: JuzPageOrderMode,
+): number | null {
+  if (orderMode === "hifz") {
+    return mushafPageForHifzJuzPage(juz, displayPage);
+  }
+
+  const range = standardHifzMushafPageRange(juz);
+  if (
+    orderMode !== "normal"
+    || !range
+    || !isIntegerInRange(displayPage, 1, STANDARD_HIFZ_PAGES_PER_JUZ)
+  ) {
+    return null;
+  }
+
+  return range.first + displayPage - 1;
 }

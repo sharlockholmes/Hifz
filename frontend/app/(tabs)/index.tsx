@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -15,6 +15,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Card } from "@/src/components/Card";
 import { StatChip } from "@/src/components/Common";
 import { ProgressBar } from "@/src/components/ProgressBar";
+import { TourHighlight } from "@/src/components/TourHighlight";
 import { useTheme } from "@/src/context/ThemeContext";
 import { QUIZ_MODES, getModeMeta } from "@/src/data/quiz-modes";
 import { t } from "@/src/i18n";
@@ -24,7 +25,7 @@ import {
   RESPONSIVE_SCREEN_CONTENT,
   TAB_SCREEN_CONTENT_BOTTOM_PADDING,
 } from "@/src/theme/layout";
-import { rangeBadgeLabel } from "@/src/utils/memorization-range";
+import { rangeBadgeLabel } from "@/src/utils/range-badge-label";
 import {
   AggregateStats,
   computeAggregate,
@@ -39,13 +40,14 @@ const SCREEN_HORIZONTAL_PADDING = 20;
 const DAILY_GOAL = 20;
 
 export default function Home() {
-  const { colors, mode, settings } = useTheme();
+  const { colors, mode, settings, walkthroughVisible, walkthroughStep, walkthroughPending, startWalkthrough } = useTheme();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [agg, setAgg] = useState<AggregateStats | null>(null);
   const [last, setLast] = useState<SessionResult | null>(null);
   const [inProgress, setInProgress] = useState<InProgressSession | null>(null);
+  const tourStartRequested = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -57,6 +59,18 @@ export default function Home() {
       })();
     }, []),
   );
+
+  const requestTourStart = useCallback(() => {
+    if (!walkthroughPending || tourStartRequested.current) return;
+    tourStartRequested.current = true;
+    requestAnimationFrame(startWalkthrough);
+  }, [startWalkthrough, walkthroughPending]);
+
+  useEffect(() => { if (!walkthroughPending) tourStartRequested.current = false; }, [walkthroughPending]);
+  useFocusEffect(useCallback(() => { requestTourStart(); }, [requestTourStart]));
+  const onHomeLayout = requestTourStart;
+
+  const isTourStep = (step: number) => walkthroughVisible && walkthroughStep === step;
 
   const todayProgress = agg ? Math.min(1, agg.today.total / DAILY_GOAL) : 0;
   const resumeMode = inProgress?.mode;
@@ -78,6 +92,7 @@ export default function Home() {
       edges={["top", "left", "right"]}
       style={[styles.safe, { backgroundColor: colors.background }]}
       testID="home-screen"
+      onLayout={onHomeLayout}
     >
       <ScrollView
         style={{ flex: 1 }}
@@ -115,6 +130,8 @@ export default function Home() {
 
         {/* Active memorization range badge */}
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`${t("home.rangeBadgePrefix")} ${rangeBadgeLabel(settings.memorizationRange, settings.revisionCycle)}`}
           testID="home-range-badge"
           onPress={() => router.push("/settings/memorization-range" as never)}
           activeOpacity={0.85}
@@ -129,8 +146,10 @@ export default function Home() {
               shadowOpacity: mode === "dark" ? 0.4 : 0.05,
               elevation: 3,
             },
+            isTourStep(0) && styles.tourTarget,
           ]}
         >
+          <TourHighlight active={isTourStep(0)} />
           <Ionicons name="compass" size={16} color={colors.secondaryAccent} />
           <Text
             style={[styles.rangeBadgeText, { color: colors.textPrimary }]}
@@ -259,6 +278,7 @@ export default function Home() {
               styles.quickBtn,
               {
                 backgroundColor: isDark ? colors.card : colors.primary,
+                ...(isTourStep(1) ? styles.tourTarget : {}),
                 borderColor: isDark ? colors.secondaryAccent : colors.primary,
                 shadowColor: colors.glowPrimary,
                 shadowOffset: { width: 0, height: 8 },
@@ -268,6 +288,7 @@ export default function Home() {
               },
             ]}
           >
+            <TourHighlight active={isTourStep(1)} />
             <Ionicons name="ribbon" size={22} color={isDark ? colors.secondaryAccent : colors.textOnPrimary} />
             <Text style={[styles.quickText, { color: isDark ? colors.textPrimary : colors.textOnPrimary }]} numberOfLines={1}>
               {t("home.quickExam")}
@@ -308,7 +329,8 @@ export default function Home() {
         </View>
 
         {/* Bento grid */}
-        <View style={styles.bento}>
+        <View style={[styles.bento, isTourStep(2) && styles.tourTarget]}>
+          <TourHighlight active={isTourStep(2)} />
           {QUIZ_MODES.map((m) => {
             const isFull = m.span === 2;
             const isGold = m.accent === "gold";
@@ -596,6 +618,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     textTransform: "uppercase",
   },
+  tourTarget: { position: "relative" },
   lastTitle: {
     fontSize: 17,
     fontWeight: "700",

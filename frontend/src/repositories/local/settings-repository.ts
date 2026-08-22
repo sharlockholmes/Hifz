@@ -86,6 +86,10 @@ export class LocalSettingsRepository implements SettingsRepository {
         darkThemeStyle: VALID_DARK_THEME_STYLES.includes(parsed.darkThemeStyle as DarkThemeStyle)
           ? (parsed.darkThemeStyle as DarkThemeStyle)
           : DEFAULT_SETTINGS.darkThemeStyle,
+        // Existing installs predate the intro, so never surprise them with it.
+        walkthroughCompleted: typeof parsed.walkthroughCompleted === "boolean"
+          ? parsed.walkthroughCompleted
+          : true,
         memorizationRange: migrateRange(parsed.memorizationRange),
         revisionCycle: migrateRevisionCycle(parsed.revisionCycle),
       };

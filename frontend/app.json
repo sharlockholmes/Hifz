@@ -3,7 +3,7 @@
     "name": "Hıfz",
     "slug": "hafizlik-sinav-hazirlik",
     "owner": "sherlockholmes2006",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "orientation": "default",
     "icon": "./assets/images/hifz-icon.png",
     "scheme": "hafizliksinav",
@@ -24,7 +24,7 @@
       },
       "edgeToEdgeEnabled": true,
       "package": "com.gulstudios.hifz",
-      "versionCode": 4,
+      "versionCode": 5,
       "permissions": [
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE",
