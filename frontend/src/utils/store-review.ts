@@ -25,26 +25,8 @@ async function openAndroidReviewPage(): Promise<"store"> {
   throw new Error("HIFZ Play Store review page could not be opened.");
 }
 
-/** Opens the official in-app review sheet when Android/iOS exposes one. */
-export async function requestHifzReview(): Promise<"native" | "store"> {
-  try {
-    const [hasAction, isAvailable] = await Promise.all([
-      StoreReview.hasAction(),
-      StoreReview.isAvailableAsync(),
-    ]);
-
-    if (hasAction && isAvailable) {
-      try {
-        await StoreReview.requestReview();
-        return "native";
-      } catch {
-        // Play Core may reject sideload/development builds; use the visible store fallback below.
-      }
-    }
-  } catch {
-    // Capability checks must never leave the settings action without a visible fallback.
-  }
-
+/** Opens a deterministic, user-visible store review destination. */
+export async function requestHifzReview(): Promise<"store"> {
   if (Platform.OS === "android") {
     return openAndroidReviewPage();
   }

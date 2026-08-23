@@ -26,6 +26,7 @@ export default function TabsLayout() {
   const bottomPad = Math.max(insets.bottom, TABBAR_MIN_BOTTOM_PAD);
   const pageEdgesTabLabel = t("tabs.page");
   return <Tabs screenOptions={{
+    animation: "fade",
     sceneStyle: { backgroundColor: colors.background }, headerShown: false,
     tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.textSecondary, tabBarShowLabel: true,
     tabBarLabelStyle: { fontSize: 11, fontWeight: "600", lineHeight: 15, marginTop: 2, paddingBottom: Platform.OS === "android" ? 2 : 0, includeFontPadding: false },
