@@ -13,7 +13,7 @@ import { RESPONSIVE_SCREEN_CONTENT, TAB_SCREEN_CONTENT_BOTTOM_PADDING } from "@/
 import { AppSettings, DarkThemeStyle } from "@/src/types";
 import { rangeBadgeLabel } from "@/src/utils/range-badge-label";
 import { clearAllProgress } from "@/src/utils/progress";
-import { openHifzSupportUrl, requestHifzReview } from "@/src/utils/store-review";
+import { openHifzReviewPage, openHifzSupportUrl } from "@/src/utils/store-review";
 
 type ThemeOption = AppSettings["themeMode"];
 
@@ -59,7 +59,7 @@ export default function SettingsScreen() {
 
         <SettingSection title={t("settings.appTitle")}>
           <SettingRow icon="school-outline" iconColor={colors.secondaryAccent} title={t("settings.walkthroughTitle")} subtitle={t("settings.walkthroughSubtitle")} showChevron onPress={() => { void restartWalkthrough(); router.replace("/" as never); }} />
-          <SettingRow divider icon="star-outline" iconColor={colors.warning} title={t("settings.reviewTitle")} subtitle={t("settings.reviewSubtitle")} showChevron onPress={() => void requestHifzReview().catch(showLinkError)} />
+          <SettingRow divider icon="star-outline" iconColor={colors.warning} title={t("settings.reviewTitle")} subtitle={t("settings.reviewSubtitle")} showChevron onPress={() => void openHifzReviewPage().catch(showLinkError)} />
         </SettingSection>
         <SettingSection title={t("settings.supportTitle")}>
           <SettingRow icon="globe-outline" iconColor={colors.secondaryAccent} title={t("settings.websiteTitle")} subtitle="gulstudios.dev" showChevron onPress={() => void openHifzSupportUrl("https://gulstudios.dev").catch(showLinkError)} />

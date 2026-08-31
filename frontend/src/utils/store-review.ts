@@ -1,4 +1,3 @@
-import * as StoreReview from "expo-store-review";
 import { Linking, Platform } from "react-native";
 
 const ANDROID_STORE_URL = "market://details?id=com.gulstudios.hifz&showAllReviews=true";
@@ -25,14 +24,13 @@ async function openAndroidReviewPage(): Promise<"store"> {
   throw new Error("HIFZ Play Store review page could not be opened.");
 }
 
-/** Opens a deterministic, user-visible store review destination. */
-export async function requestHifzReview(): Promise<"store"> {
+/** Opens a deterministic, user-visible Play Store review destination. */
+export async function openHifzReviewPage(): Promise<"store"> {
   if (Platform.OS === "android") {
     return openAndroidReviewPage();
   }
 
-  const storeUrl = StoreReview.storeUrl();
-  if (storeUrl && (await tryOpenUrl(storeUrl))) {
+  if (await tryOpenUrl(ANDROID_WEB_STORE_URL)) {
     return "store";
   }
 
