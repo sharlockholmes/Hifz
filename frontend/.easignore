@@ -36,3 +36,6 @@ yarn-error.*
 
 # Template-only local directory
 app-example/
+
+# Local documentation and release notes
+docs/
