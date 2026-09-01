@@ -9,6 +9,7 @@ import { ReminderSection } from "@/src/components/settings/ReminderSection";
 import { SettingPillGroup, SettingRow, SettingSection, SettingSwitchRow } from "@/src/components/settings/SettingRow";
 import { useTheme } from "@/src/context/ThemeContext";
 import { t } from "@/src/i18n";
+import { useNavigationLock } from "@/src/hooks/use-navigation-lock";
 import { RESPONSIVE_SCREEN_CONTENT, TAB_SCREEN_CONTENT_BOTTOM_PADDING } from "@/src/theme/layout";
 import { AppSettings, DarkThemeStyle } from "@/src/types";
 import { rangeBadgeLabel } from "@/src/utils/range-badge-label";
@@ -20,6 +21,7 @@ type ThemeOption = AppSettings["themeMode"];
 export default function SettingsScreen() {
   const { colors, mode, settings, updateSettings, restartWalkthrough } = useTheme();
   const router = useRouter();
+  const { isNavigating, runNavigation } = useNavigationLock();
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetDone, setResetDone] = useState(false);
   const showLinkError = () => Alert.alert(t("common.close"), t("settings.linkError"));
@@ -47,7 +49,7 @@ export default function SettingsScreen() {
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{t("settings.subtitle")}</Text>
 
         <SettingSection title={t("settings.memorizationRange.short")} footer={t("settings.memorizationRange.description")}>
-          <SettingRow testID="open-memorization-range" icon="compass" iconColor={colors.secondary} title={t("settings.memorizationRange.title")} subtitle={rangeBadgeLabel(settings.memorizationRange, settings.revisionCycle)} showChevron onPress={() => router.push("/settings/memorization-range" as never)} />
+          <SettingRow testID="open-memorization-range" icon="compass" iconColor={colors.secondary} title={t("settings.memorizationRange.title")} subtitle={rangeBadgeLabel(settings.memorizationRange, settings.revisionCycle)} showChevron disabled={isNavigating} onPress={() => runNavigation("memorization-range", () => router.push("/settings/memorization-range" as never))} />
           <SettingSwitchRow divider testID="strict-distractors-switch" icon="options" iconColor={colors.primary} title={t("settings.memorizationRange.strictModeTitle")} subtitle={!settings.strictDistractors ? t("settings.memorizationRange.strictModeOnDesc") : t("settings.memorizationRange.strictModeOffDesc")} value={!settings.strictDistractors} onValueChange={(value) => updateSettings({ strictDistractors: !value })} />
         </SettingSection>
 

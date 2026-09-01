@@ -11,7 +11,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AyahCard } from "@/src/components/AyahCard";
 import { ScreenHeader } from "@/src/components/Common";
 import { useTheme } from "@/src/context/ThemeContext";
 import type { Ayah } from "@/src/data/ayahs";
@@ -25,7 +24,10 @@ import { OrderModeSelector } from "@/src/features/page-edges/OrderModeSelector";
 import { RESPONSIVE_SCREEN_CONTENT } from "@/src/theme/layout";
 import { mushafPageForJuzDisplayPage } from "@/src/utils/hifz-juz-page";
 
+type AyahCardComponent = typeof import("@/src/components/AyahCard").AyahCard;
+
 interface LoadedEdges {
+  AyahCardComponent: AyahCardComponent;
   firstAyah: Ayah;
   lastAyah: Ayah;
 }
@@ -58,12 +60,15 @@ export default function PageEdgesDetailScreen() {
     }
 
     setLoadState({ status: "loading" });
-    void import("@/src/features/page-edges/data")
-      .then(({ pageEdgesForMushafPage }) => {
+    void Promise.all([
+      import("@/src/features/page-edges/data"),
+      import("@/src/components/AyahCard"),
+    ])
+      .then(([{ pageEdgesForMushafPage }, { AyahCard }]) => {
         if (!active) return;
         const result = pageEdgesForMushafPage(mushafPage);
         setLoadState(result
-          ? { status: "ready", edges: { firstAyah: result.firstAyah, lastAyah: result.lastAyah } }
+          ? { status: "ready", edges: { AyahCardComponent: AyahCard, firstAyah: result.firstAyah, lastAyah: result.lastAyah } }
           : { status: "error" });
       })
       .catch(() => {
@@ -85,6 +90,7 @@ export default function PageEdgesDetailScreen() {
   }
 
   const orderLabel = pageEdgeOrderLabel(order);
+  const ReadyAyahCard = loadState.status === "ready" ? loadState.edges.AyahCardComponent : null;
 
   return (
     <SafeAreaView edges={["top", "bottom", "left", "right"]} style={[styles.safe, { backgroundColor: colors.background }]}>
@@ -119,14 +125,14 @@ export default function PageEdgesDetailScreen() {
           </View>
         ) : null}
 
-        {loadState.status === "ready" ? (
+        {loadState.status === "ready" && ReadyAyahCard ? (
           <View style={styles.edges}>
             <View
               accessible
               accessibilityLabel={"Sayfa Başı. " + loadState.edges.firstAyah.surahName + ", " + loadState.edges.firstAyah.ayahNumber + ". Ayet. " + loadState.edges.firstAyah.arabic}
             >
               <Text style={[styles.edgeTitle, { color: colors.textPrimary }]}>Sayfa Başı</Text>
-              <AyahCard
+              <ReadyAyahCard
                 testID="page-edge-first-ayah"
                 arabic={loadState.edges.firstAyah.arabic}
                 caption={loadState.edges.firstAyah.surahName + " • AYET " + loadState.edges.firstAyah.ayahNumber}
@@ -139,7 +145,7 @@ export default function PageEdgesDetailScreen() {
               accessibilityLabel={"Sayfa Sonu. " + loadState.edges.lastAyah.surahName + ", " + loadState.edges.lastAyah.ayahNumber + ". Ayet. " + loadState.edges.lastAyah.arabic}
             >
               <Text style={[styles.edgeTitle, { color: colors.textPrimary }]}>Sayfa Sonu</Text>
-              <AyahCard
+              <ReadyAyahCard
                 testID="page-edge-last-ayah"
                 arabic={loadState.edges.lastAyah.arabic}
                 caption={loadState.edges.lastAyah.surahName + " • AYET " + loadState.edges.lastAyah.ayahNumber}

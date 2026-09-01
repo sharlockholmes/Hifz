@@ -17,6 +17,7 @@ import { AYAH_BY_ID, pageWithinJuz } from "@/src/data/ayahs";
 import { getModeMeta } from "@/src/data/quiz-modes";
 import { useMemorizationScope } from "@/src/hooks/use-memorization-scope";
 import { t } from "@/src/i18n";
+import { useNavigationLock } from "@/src/hooks/use-navigation-lock";
 import { Answer, InProgressSession, Question, QuizMode, SessionResult } from "@/src/types";
 import {
   addAnswerToStats,
@@ -121,6 +122,7 @@ function buildMistakeQuestion(m: Answer): Question {
 export default function QuizScreen() {
   const { mode } = useLocalSearchParams<{ mode: string }>();
   const router = useRouter();
+  const { isNavigating, pendingKey, runNavigation } = useNavigationLock();
   const { colors, settings } = useTheme();
   const insets = useSafeAreaInsets();
   const scope = useMemorizationScope();
@@ -355,12 +357,12 @@ export default function QuizScreen() {
             title={t("quiz.retry")}
             fullWidth
             icon={<Ionicons name="refresh" size={18} color={colors.textOnPrimary} />}
-            onPress={() => {
-              router.replace({
-                pathname: "/quiz/[mode]",
-                params: { mode: isMistakes ? "mistakes-only" : quizMode },
-              });
-            }}
+            loading={pendingKey === "retry"}
+            disabled={isNavigating}
+            onPress={() => runNavigation("retry", () => router.replace({
+              pathname: "/quiz/[mode]",
+              params: { mode: isMistakes ? "mistakes-only" : quizMode },
+            }))}
           />
           <View style={{ height: 10 }} />
           <Button
@@ -368,7 +370,9 @@ export default function QuizScreen() {
             title={t("quiz.home")}
             variant="secondary"
             fullWidth
-            onPress={() => router.replace("/(tabs)")}
+            loading={pendingKey === "home"}
+            disabled={isNavigating}
+            onPress={() => runNavigation("home", () => router.replace("/(tabs)"))}
           />
         </ScrollView>
       </SafeAreaView>

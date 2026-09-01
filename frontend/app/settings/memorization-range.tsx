@@ -26,6 +26,7 @@ import { SurahMultiSelect } from "@/src/components/settings/SurahMultiSelect";
 import { useTheme } from "@/src/context/ThemeContext";
 import { TOTAL_JUZS } from "@/src/data/ayahs";
 import { t } from "@/src/i18n";
+import { useNavigationLock } from "@/src/hooks/use-navigation-lock";
 import { MemorizationRange, MemorizationRangeKind } from "@/src/types";
 import {
   computeScope,
@@ -70,6 +71,7 @@ function donusModuLabel(
 export default function MemorizationRangeScreen() {
   const { colors, settings, updateSettings } = useTheme();
   const router = useRouter();
+  const { isNavigating, runNavigation } = useNavigationLock();
   const insets = useSafeAreaInsets();
 
   const [draft, setDraft] = useState<MemorizationRange>(settings.memorizationRange);
@@ -188,7 +190,8 @@ export default function MemorizationRangeScreen() {
                 : t("settings.memorizationRange.donusModuNotSelected")
             }
             showChevron
-            onPress={() => router.push("/settings/donus-modu" as never)}
+            disabled={isNavigating}
+            onPress={() => runNavigation("donus-modu", () => router.push("/settings/donus-modu" as never))}
           />
         </SettingSection>
 

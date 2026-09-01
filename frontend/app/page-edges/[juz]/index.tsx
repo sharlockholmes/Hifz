@@ -19,6 +19,7 @@ import {
   parsePageEdgeOrder,
 } from "@/src/features/page-edges/config";
 import { OrderModeSelector } from "@/src/features/page-edges/OrderModeSelector";
+import { useNavigationLock } from "@/src/hooks/use-navigation-lock";
 import { RESPONSIVE_CONTENT_MAX_WIDTH, RESPONSIVE_SCREEN_CONTENT } from "@/src/theme/layout";
 
 const GAP = 10;
@@ -32,6 +33,7 @@ export default function PageEdgesPageSelectionScreen() {
   const { width } = useWindowDimensions();
   const juz = parsePageEdgeJuz(params.juz);
   const [order, setOrder] = useState(() => parsePageEdgeOrder(params.order));
+  const { isNavigating, pendingKey, runNavigation } = useNavigationLock();
 
   const usableWidth = Math.min(
     width - insets.left - insets.right,
@@ -70,21 +72,27 @@ export default function PageEdgesPageSelectionScreen() {
               key={displayPage}
               accessibilityRole="button"
               accessibilityLabel={pageEdgeOrderLabel(order) + " " + displayPage + ". sayfayı aç"}
+              accessibilityState={{
+                busy: pendingKey === `page-${displayPage}`,
+                disabled: isNavigating,
+              }}
               activeOpacity={0.84}
-              onPress={() => router.push({
+              disabled={isNavigating}
+              onPress={() => runNavigation(`page-${displayPage}`, () => router.push({
                 pathname: "/page-edges/[juz]/[page]",
                 params: {
                   juz: String(juz),
                   page: String(displayPage),
                   order,
                 },
-              } as never)}
+              } as never))}
               style={[
                 styles.pageCard,
                 {
                   width: itemWidth,
                   backgroundColor: colors.card,
-                  borderColor: colors.border,
+                  borderColor: pendingKey === `page-${displayPage}` ? colors.primary : colors.border,
+                  opacity: isNavigating && pendingKey !== `page-${displayPage}` ? 0.62 : 1,
                 },
               ]}
             >

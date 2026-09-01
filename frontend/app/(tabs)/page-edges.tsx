@@ -1,6 +1,6 @@
 
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -18,6 +18,7 @@ import {
   parsePageEdgeOrder,
 } from "@/src/features/page-edges/config";
 import { OrderModeSelector } from "@/src/features/page-edges/OrderModeSelector";
+import { useNavigationLock } from "@/src/hooks/use-navigation-lock";
 import {
   RESPONSIVE_CONTENT_MAX_WIDTH,
   RESPONSIVE_SCREEN_CONTENT,
@@ -34,6 +35,14 @@ export default function PageEdgesJuzSelectionScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [order, setOrder] = useState(() => parsePageEdgeOrder(params.order));
+  const { isNavigating, pendingKey, runNavigation } = useNavigationLock();
+
+  useEffect(() => {
+    router.prefetch({
+      pathname: "/page-edges/[juz]",
+      params: { juz: "1", order },
+    } as never);
+  }, [order, router]);
 
   const usableWidth = Math.min(
     width - insets.left - insets.right,
@@ -67,10 +76,15 @@ export default function PageEdgesJuzSelectionScreen() {
               key={juz}
               accessibilityRole="button"
               accessibilityLabel={juz + ". Cüzü aç, 20 sayfa"}
-              onPress={() => router.push({
+              accessibilityState={{
+                busy: pendingKey === `juz-${juz}`,
+                disabled: isNavigating,
+              }}
+              disabled={isNavigating}
+              onPress={() => runNavigation(`juz-${juz}`, () => router.push({
                 pathname: "/page-edges/[juz]",
                 params: { juz: String(juz), order },
-              } as never)}
+              } as never))}
               style={({ pressed }) => [
                 styles.juzCard,
                 {
@@ -81,6 +95,7 @@ export default function PageEdgesJuzSelectionScreen() {
                   shadowOpacity: pressed ? 0.16 : 0.09,
                   elevation: pressed ? 4 : 2,
                   transform: [{ scale: pressed ? 0.98 : 1 }],
+                  opacity: isNavigating && pendingKey !== "juz-" + juz ? 0.62 : 1,
                 },
               ]}
             >

@@ -15,6 +15,7 @@ import { useTheme } from "@/src/context/ThemeContext";
 import { RESPONSIVE_SCREEN_CONTENT } from "@/src/theme/layout";
 import { useMemorizationScope } from "@/src/hooks/use-memorization-scope";
 import { t } from "@/src/i18n";
+import { useNavigationLock } from "@/src/hooks/use-navigation-lock";
 import { Answer, Question, SessionResult } from "@/src/types";
 import {
   addAnswerToStats,
@@ -36,6 +37,7 @@ function formatTime(s: number): string {
 
 export default function ExamScreen() {
   const router = useRouter();
+  const { isNavigating, pendingKey, runNavigation } = useNavigationLock();
   const { colors, settings } = useTheme();
   const insets = useSafeAreaInsets();
   const scope = useMemorizationScope();
@@ -270,10 +272,9 @@ export default function ExamScreen() {
             title={t("exam.retryBtn")}
             fullWidth
             icon={<Ionicons name="refresh" size={18} color={colors.textOnPrimary} />}
-            onPress={() => {
-              // Fully remount the screen to avoid DOM reconciliation issues on web
-              router.replace("/exam");
-            }}
+            loading={pendingKey === "retry"}
+            disabled={isNavigating}
+            onPress={() => runNavigation("retry", () => router.replace("/exam"))}
           />
           <View style={{ height: 10 }} />
           <Button
@@ -281,7 +282,9 @@ export default function ExamScreen() {
             title={t("quiz.home")}
             variant="secondary"
             fullWidth
-            onPress={() => router.replace("/(tabs)")}
+            loading={pendingKey === "home"}
+            disabled={isNavigating}
+            onPress={() => runNavigation("home", () => router.replace("/(tabs)"))}
           />
         </ScrollView>
       </SafeAreaView>

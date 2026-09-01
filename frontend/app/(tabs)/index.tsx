@@ -17,6 +17,7 @@ import { StatChip } from "@/src/components/Common";
 import { ProgressBar } from "@/src/components/ProgressBar";
 import { TourHighlight } from "@/src/components/TourHighlight";
 import { useTheme } from "@/src/context/ThemeContext";
+import { useNavigationLock } from "@/src/hooks/use-navigation-lock";
 import { QUIZ_MODES, getModeMeta } from "@/src/data/quiz-modes";
 import { t } from "@/src/i18n";
 import { InProgressSession, SessionResult } from "@/src/types";
@@ -42,6 +43,7 @@ const DAILY_GOAL = 20;
 export default function Home() {
   const { colors, mode, settings, walkthroughVisible, walkthroughStep, walkthroughPending, startWalkthrough } = useTheme();
   const router = useRouter();
+  const { isNavigating, pendingKey, runNavigation } = useNavigationLock();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [agg, setAgg] = useState<AggregateStats | null>(null);
@@ -133,13 +135,15 @@ export default function Home() {
           accessibilityRole="button"
           accessibilityLabel={`${t("home.rangeBadgePrefix")} ${rangeBadgeLabel(settings.memorizationRange, settings.revisionCycle)}`}
           testID="home-range-badge"
-          onPress={() => router.push("/settings/memorization-range" as never)}
+          accessibilityState={{ busy: pendingKey === "memorization-range", disabled: isNavigating }}
+          disabled={isNavigating}
+          onPress={() => runNavigation("memorization-range", () => router.push("/settings/memorization-range" as never))}
           activeOpacity={0.85}
           style={[
             styles.rangeBadge,
             {
               backgroundColor: colors.surfaceElevated,
-              borderColor: colors.borderStrong,
+              borderColor: pendingKey === "memorization-range" ? colors.primary : colors.borderStrong,
               shadowColor: mode === "dark" ? "#000" : "#0a1d12",
               shadowOffset: { width: 0, height: 4 },
               shadowRadius: 10,
@@ -236,15 +240,16 @@ export default function Home() {
         <View style={styles.quickRow}>
           <TouchableOpacity
             testID="quick-continue-btn"
-            disabled={!inProgress}
+            disabled={!inProgress || isNavigating}
+            accessibilityState={{ busy: pendingKey === "resume", disabled: !inProgress || isNavigating }}
             onPress={() => {
               if (inProgress) {
-                router.push({
+                runNavigation("resume", () => router.push({
                   pathname: "/quiz/[mode]",
                   params: {
                     mode: inProgress.isMistakesOnly ? "mistakes-only" : inProgress.mode,
                   },
-                });
+                }));
               }
             }}
             style={[
@@ -252,7 +257,7 @@ export default function Home() {
               {
                 backgroundColor: colors.surfaceElevated,
                 borderColor: colors.borderStrong,
-                opacity: inProgress ? 1 : 0.55,
+                opacity: inProgress ? (isNavigating && pendingKey !== "resume" ? 0.62 : 1) : 0.55,
                 shadowColor: mode === "dark" ? "#000" : "#0a1d12",
                 shadowOffset: { width: 0, height: 6 },
                 shadowRadius: 14,
@@ -273,7 +278,9 @@ export default function Home() {
           </TouchableOpacity>
           <TouchableOpacity
             testID="quick-exam-btn"
-            onPress={() => router.push("/exam")}
+            disabled={isNavigating}
+            accessibilityState={{ busy: pendingKey === "exam", disabled: isNavigating }}
+            onPress={() => runNavigation("exam", () => router.push("/exam"))}
             style={[
               styles.quickBtn,
               {
@@ -285,6 +292,7 @@ export default function Home() {
                 shadowRadius: 20,
                 shadowOpacity: 1,
                 elevation: 6,
+                opacity: isNavigating && pendingKey !== "exam" ? 0.62 : 1,
               },
             ]}
           >
@@ -365,15 +373,27 @@ export default function Home() {
                 key={m.key}
                 testID={`mode-card-${m.key}`}
                 activeOpacity={0.88}
+                disabled={isNavigating}
+                accessibilityState={{ busy: pendingKey === `mode-${m.key}`, disabled: isNavigating }}
                 onPress={() => {
-                  router.push({ pathname: "/quiz/[mode]", params: { mode: m.key } });
+                  runNavigation(`mode-${m.key}`, () => router.push({
+                    pathname: "/quiz/[mode]",
+                    params: { mode: m.key },
+                  }));
                 }}
                 style={[
                   styles.modeCard,
                   {
                     width: isFull ? "100%" : modeColumnWidth,
                     backgroundColor: bg,
-                    borderColor: isDark ? colors.border : isPrimary || isGold ? bg : colors.border,
+                    borderColor: pendingKey === `mode-${m.key}`
+                      ? colors.primary
+                      : isDark
+                        ? colors.border
+                        : isPrimary || isGold
+                          ? bg
+                          : colors.border,
+                    opacity: isNavigating && pendingKey !== `mode-${m.key}` ? 0.62 : 1,
                   },
                 ]}
               >

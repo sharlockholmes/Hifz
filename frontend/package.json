@@ -13,6 +13,7 @@
     "verify:quran-production": "node ./scripts/verify-production-quran-integration.mjs",
     "verify:hifz-page-order": "node ./scripts/verify-hifz-juz-page-order.cjs",
     "verify:page-edges": "node ./scripts/verify-page-edges.cjs",
+    "verify:navigation-gate": "node ./scripts/verify-navigation-gate.cjs",
     "verify:reminders": "node ./scripts/verify-reminder-scheduling.mjs"
   },
   "dependencies": {

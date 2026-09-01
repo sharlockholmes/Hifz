@@ -206,7 +206,7 @@ export const tr = {
       juzHeader: "Cüz Bazlı",
       ileGitHeader: "Dönüş Modu",
       ileGitFooter:
-        "Klasik hafızlık usulü. Yöntemi ve çalıştığın cüzü seç; quiz o cüzün son sayfalarından üretilir.",
+        "Klasik hafızlık usulü. Yöntemi ve çalıştığın cüzü seç; sorular o cüzün son sayfalarından üretilir.",
       donusModuTitle: "Dönüş Modu",
       donusModuSubtitle:
         "Bir yöntem seç ve gridden çalıştığın cüzü işaretle, sonra Uygula'ya bas.",
@@ -241,7 +241,7 @@ export const tr = {
       donusModuTapHint:
         "Bir cüze dokun: aktif cüz olur ve tamamlandı olarak işaretlenir. Tekrar dokun, işareti kaldırır.",
       donusModuActiveJuzHint:
-        "Aktif Cüz: {{juz}}. Cüz — bu cüzün son {{n}} sayfası quizde kullanılır.",
+        "Aktif Cüz: {{juz}}. Cüz — bu cüzün son {{n}} sayfası sorularda kullanılır.",
 
       // Kind-specific labels
       singleJuzLabel: "Cüz seç",
@@ -278,9 +278,9 @@ export const tr = {
         "Kapalı: Tüm şıklar yalnızca seçili aralıktan gelir (daha zor).",
 
       applyBtn: "Uygula",
-      inProgressWarningTitle: "Aktif quiz iptal edilecek",
+      inProgressWarningTitle: "Aktif çalışma iptal edilecek",
       inProgressWarningText:
-        "Kayıtlı yarım bir quiz var. Ezber aralığı değiştiğinde bu quiz iptal edilir. Devam etmek istiyor musun?",
+        "Kayıtlı yarım bir çalışma var. Ezber aralığı değiştiğinde bu çalışma iptal edilir. Devam etmek istiyor musun?",
       inProgressCancel: "Vazgeç",
       inProgressContinue: "Devam et",
     },
@@ -297,7 +297,7 @@ export const tr = {
     streakLabel: "Seri",
     daysUnit: "gün",
     todayLabel: "Bugün",
-    empty: "Henüz istatistik yok. İlk quizini çöz!",
+    empty: "Henüz istatistik yok. İlk sorunu çöz!",
     totalQuestionsShort: "TOPLAM SORU",
     accuracyShort: "İSABET %",
     correctShort: "DOĞRU",
@@ -316,7 +316,7 @@ export const tr = {
     title: "Hata Defteri",
     eyebrow: "YANLIŞLARIN",
     subtitle: "Yanlış cevapladığın soruları burada tekrar çalışabilirsin.",
-    empty: "Henüz hata yok. İlk quizini çöz!",
+    empty: "Henüz hata yok. İlk sorunu çöz!",
     practiceBtn: "Yanlışlarımla Çalış",
     countLabel: "{{count}} soru",
   },

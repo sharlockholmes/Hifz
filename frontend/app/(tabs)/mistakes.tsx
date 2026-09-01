@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/src/components/Button";
 import { Card } from "@/src/components/Card";
 import { useTheme } from "@/src/context/ThemeContext";
+import { useNavigationLock } from "@/src/hooks/use-navigation-lock";
 import { QUIZ_MODES } from "@/src/data/quiz-modes";
 import { t } from "@/src/i18n";
 import { Answer } from "@/src/types";
@@ -16,6 +17,7 @@ import { loadMistakes, removeMistake } from "@/src/utils/progress";
 export default function MistakesScreen() {
   const { colors } = useTheme();
   const router = useRouter();
+  const { isNavigating, pendingKey, runNavigation } = useNavigationLock();
   const [items, setItems] = useState<Answer[]>([]);
 
   const refresh = useCallback(async () => {
@@ -47,9 +49,10 @@ export default function MistakesScreen() {
           variant="primary"
           fullWidth
           icon={<Ionicons name="refresh" size={18} color={colors.textOnPrimary} />}
-          onPress={() => router.push("/quiz/mistakes-only")}
+          onPress={() => runNavigation("practice-mistakes", () => router.push("/quiz/mistakes-only"))}
           style={{ marginBottom: 20 }}
-          disabled={items.length === 0}
+          disabled={items.length === 0 || isNavigating}
+          loading={pendingKey === "practice-mistakes"}
         />
 
         {items.length === 0 ? (
