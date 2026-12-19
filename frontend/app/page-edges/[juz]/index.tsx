@@ -18,6 +18,7 @@ import {
   parsePageEdgeJuz,
   parsePageEdgeOrder,
 } from "@/src/features/page-edges/config";
+import { LastJuzScreen } from "@/src/features/page-edges/LastJuzScreen";
 import { OrderModeSelector } from "@/src/features/page-edges/OrderModeSelector";
 import { useNavigationLock } from "@/src/hooks/use-navigation-lock";
 import { RESPONSIVE_CONTENT_MAX_WIDTH, RESPONSIVE_SCREEN_CONTENT } from "@/src/theme/layout";
@@ -25,10 +26,19 @@ import { RESPONSIVE_CONTENT_MAX_WIDTH, RESPONSIVE_SCREEN_CONTENT } from "@/src/t
 const GAP = 10;
 const HORIZONTAL_PADDING = 20;
 
+type RouteParams = { juz?: string; order?: string };
+
 export default function PageEdgesPageSelectionScreen() {
+  const params = useLocalSearchParams<RouteParams>();
+  if (parsePageEdgeJuz(params.juz) === 30) {
+    return <LastJuzScreen order={parsePageEdgeOrder(params.order)} />;
+  }
+  return <StandardPageSelection params={params} />;
+}
+
+function StandardPageSelection({ params }: { params: RouteParams }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const params = useLocalSearchParams<{ juz?: string; order?: string }>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const juz = parsePageEdgeJuz(params.juz);

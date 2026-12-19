@@ -10,8 +10,21 @@
         "buildType": "apk"
       }
     },
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "android": {
+        "image": "sdk-54",
+        "buildType": "apk",
+        "withoutCredentials": true,
+        "env": {
+          "HIFZ_ANDROID_PREVIEW": "1"
+        }
+      }
+    },
     "production": {
       "android": {
+        "image": "sdk-54",
         "buildType": "app-bundle"
       }
     }

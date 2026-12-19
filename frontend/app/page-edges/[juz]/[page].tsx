@@ -20,6 +20,7 @@ import {
   parsePageEdgeJuz,
   parsePageEdgeOrder,
 } from "@/src/features/page-edges/config";
+import { LastJuzScreen } from "@/src/features/page-edges/LastJuzScreen";
 import { OrderModeSelector } from "@/src/features/page-edges/OrderModeSelector";
 import { RESPONSIVE_SCREEN_CONTENT } from "@/src/theme/layout";
 import { mushafPageForJuzDisplayPage } from "@/src/utils/hifz-juz-page";
@@ -37,10 +38,19 @@ type LoadState =
   | { status: "ready"; edges: LoadedEdges }
   | { status: "error" };
 
+type RouteParams = { juz?: string; page?: string; order?: string };
+
 export default function PageEdgesDetailScreen() {
+  const params = useLocalSearchParams<RouteParams>();
+  if (parsePageEdgeJuz(params.juz) === 30) {
+    return <LastJuzScreen order={parsePageEdgeOrder(params.order)} target={params.page ?? ""} />;
+  }
+  return <StandardDetail params={params} />;
+}
+
+function StandardDetail({ params }: { params: RouteParams }) {
   const { colors, settings } = useTheme();
   const router = useRouter();
-  const params = useLocalSearchParams<{ juz?: string; page?: string; order?: string }>();
   const juz = parsePageEdgeJuz(params.juz);
   const initialPage = parsePageEdgeDisplayPage(params.page);
   const [displayPage, setDisplayPage] = useState(initialPage ?? 1);
