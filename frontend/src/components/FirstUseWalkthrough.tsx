@@ -11,7 +11,7 @@ const STEPS = [
   { title: "7 Farklı Çalışma Modu", body: "Farklı soru türleriyle hafızanı çeşitli yönlerden çalıştırabilir ve ezberini pekiştirebilirsin." },
   { title: "İstatistikler", body: "Çalışmalarını, başarı durumunu ve gelişimini buradan takip edebilirsin." },
   { title: "Hata Defteri", body: "Yanlış cevapladığın sorular burada kaydedilir. Zorlandığın yerleri daha sonra tekrar çalışabilirsin." },
-  { title: "Sayfa Başları / Sonları", body: "1–29. cüzün sayfa başı ve son ayetlerini Hafızlık Usulü veya Normal Sıra ile buradan çalışabilirsin." },
+  { title: "Sayfa Başları / Sonları", body: "Tüm cüzlerde sayfa başlarını ve sonlarını çalışabilirsin. 30. cüzde surelerin başladığı ve bittiği sayfaları da görebilirsin." },
   { title: "Ayarlar", body: "Ezber düzenini, hatırlatmaları, görünümü ve diğer uygulama tercihlerini buradan düzenleyebilirsin." },
 ];
 

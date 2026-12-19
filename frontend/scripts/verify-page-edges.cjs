@@ -157,3 +157,69 @@ console.log("Explicit first/last cases:", explicitCases.length);
 console.log("All mapped pages:", allMappedPages.size);
 console.log("First/last page membership checks:", edgeChecks);
 console.log("Previous/next direction checks:", navigationChecks);
+
+// The final juz is an independent browsing feature. Quiz rules above do not change.
+const { PAGE_EDGE_JUZS, parsePageEdgeJuz, pageEdgeJuzCaption } = require("../src/features/page-edges/config.ts");
+const lastJuz = require("../src/features/page-edges/last-juz.ts");
+const { AYAHS_BY_JUZ, SURAHS } = require("../src/data/ayahs.ts");
+assert.deepEqual(PAGE_EDGE_JUZS, Array.from({ length: 30 }, (_, i) => i + 1));
+assert.equal(parsePageEdgeJuz("30"), 30);
+assert.equal(parsePageEdgeJuz(["30"]), 30);
+for (const value of [undefined, "0", "31", "29.5", "abc"]) assert.equal(parsePageEdgeJuz(value), null);
+assert.equal(pageEdgeJuzCaption(29), "20 sayfa");
+assert.equal(pageEdgeJuzCaption(30), "23 sayfa · 37 sure");
+
+const reference = AYAHS_BY_JUZ.get(30);
+assert.equal(reference.length, 564);
+const pages = lastJuz.entries("page", "normal");
+const reverse = lastJuz.entries("page", "hifz");
+const surahs = lastJuz.entries("surah", "normal");
+assert.equal(pages.length, 23);
+assert.equal(surahs.length, 37);
+assert.deepEqual(reverse, [...pages].reverse());
+assert.equal(lastJuz.entries("surah", "hifz"), surahs);
+assert.equal(new Set([...pages, ...surahs].map((item) => item.key)).size, 60);
+
+for (const [kind, items] of [["page", pages], ["surah", surahs]]) {
+  const covered = [];
+  items.forEach((entry, i) => {
+    const page = i + 582;
+    const number = i + 78;
+    const group = reference.filter((verse) => kind === "page" ? verse.page === page : verse.surahNumber === number);
+    assert.equal(entry.kind, kind);
+    assert.equal(entry.first, group[0]);
+    assert.equal(entry.last, group.at(-1));
+    if (kind === "page") {
+      assert.equal(entry.key, String(i + 1));
+      assert.equal(lastJuz.juzPage(entry.first), i + 1);
+      assert.equal(lastJuz.juzPage(entry.last), i + 1);
+      assert.deepEqual(
+        lastJuz.surahsOnPage(page).map((surah) => surah.first.surahNumber),
+        [...new Set(group.map((verse) => verse.surahNumber))],
+        "The surah shortcuts must match every surah on Mushaf page " + page,
+      );
+      assert.equal(reverse[pages.length - i - 1], entry);
+    } else {
+      assert.equal(entry.key, `sure-${number}`);
+      assert.equal(entry.first.ayahNumber, 1);
+      assert.equal(entry.last.ayahNumber, SURAHS[number - 1].totalAyahs);
+      for (const verse of [entry.first, entry.last]) {
+        assert.equal(lastJuz.edgeSummary(kind, verse), `${verse.page - 581}. sayfa`);
+      }
+    }
+    covered.push(...group.map((verse) => verse.id));
+  });
+  assert.deepEqual(covered, reference.map((verse) => verse.id));
+}
+assert.equal(lastJuz.edgeLocation("surah", surahs[0].first), "1. sayfa · Mushaf 582");
+assert.equal(lastJuz.edgeLocation("surah", surahs[0].last), "2. sayfa · Mushaf 583");
+assert.equal(lastJuz.edgeLocation("page", pages[0].first), "Nebe · 1. ayet · Sure başı");
+assert.equal(lastJuz.edgeLocation("page", pages[1].first), "Nebe · 31. ayet");
+assert.equal(pages[1].last.id, "79:16");
+assert.deepEqual(lastJuz.surahsOnPage(581), []);
+assert.deepEqual(lastJuz.surahsOnPage(604).map((entry) => entry.key), ["sure-112", "sure-113", "sure-114"]);
+assert.deepEqual(lastJuz.surahsOnPage(605), []);
+assert.equal(pages[22].first.id, "112:1");
+assert.equal(pages[22].last.id, "114:6");
+assert.match(lastJuz.edgeLocation("page", pages[22].last), /Sure sonu$/);
+console.log("30th juz: all 564 verses, 23 page and 37 surah pairs, normal/reversed page order passed.");

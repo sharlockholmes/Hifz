@@ -15,6 +15,7 @@ import { ScreenHeader } from "@/src/components/Common";
 import { useTheme } from "@/src/context/ThemeContext";
 import {
   PAGE_EDGE_JUZS,
+  pageEdgeJuzCaption,
   parsePageEdgeOrder,
 } from "@/src/features/page-edges/config";
 import { OrderModeSelector } from "@/src/features/page-edges/OrderModeSelector";
@@ -59,7 +60,7 @@ export default function PageEdgesJuzSelectionScreen() {
       >
         <ScreenHeader title="Sayfa Başları / Sonları" />
         <Text style={[styles.description, { color: colors.textSecondary }]}>
-          Cüzlerin sayfa başlarını ve sonlarını birlikte çalış.
+          Sayfaların ilk ve son ayetlerini çalış. 30. cüzde sureleri de seçebilirsin.
         </Text>
 
         <OrderModeSelector value={order} onChange={setOrder} />
@@ -67,7 +68,7 @@ export default function PageEdgesJuzSelectionScreen() {
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Cüz Seç</Text>
           <View style={[styles.rangeBadge, { backgroundColor: colors.primaryMuted, borderColor: colors.borderSoft }]}>
-            <Text style={[styles.rangeBadgeText, { color: colors.warning }]}>1–29</Text>
+            <Text style={[styles.rangeBadgeText, { color: colors.warning }]}>1–30</Text>
           </View>
         </View>
         <View style={styles.grid}>
@@ -75,7 +76,7 @@ export default function PageEdgesJuzSelectionScreen() {
             <Pressable
               key={juz}
               accessibilityRole="button"
-              accessibilityLabel={juz + ". Cüzü aç, 20 sayfa"}
+              accessibilityLabel={juz + ". Cüzü aç, " + pageEdgeJuzCaption(juz)}
               accessibilityState={{
                 busy: pendingKey === `juz-${juz}`,
                 disabled: isNavigating,
@@ -107,7 +108,7 @@ export default function PageEdgesJuzSelectionScreen() {
                 {String(juz).padStart(2, "0")}
               </Text>
               <Text style={[styles.juzLabel, { color: colors.textSecondary }]}>CÜZ</Text>
-              <Text style={[styles.pageCount, { color: colors.textMuted }]}>20 sayfa</Text>
+              <Text style={[styles.pageCount, { color: colors.textMuted }]}>{pageEdgeJuzCaption(juz).replace(" · ", "\n")}</Text>
             </Pressable>
           ))}
         </View>
