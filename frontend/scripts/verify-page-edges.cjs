@@ -4,7 +4,7 @@ const Module = require("node:module");
 const path = require("node:path");
 const ts = require("typescript");
 
-const projectRoot = path.dirname(require.resolve("../package.json"));
+const projectRoot = path.resolve(__dirname, "..");
 const originalResolveFilename = Module._resolveFilename;
 
 Module._resolveFilename = function resolveProjectAlias(request, parent, isMain, options) {
@@ -193,6 +193,12 @@ for (const [kind, items] of [["page", pages], ["surah", surahs]]) {
       assert.equal(entry.key, String(i + 1));
       assert.equal(lastJuz.juzPage(entry.first), i + 1);
       assert.equal(lastJuz.juzPage(entry.last), i + 1);
+      assert.deepEqual(
+        lastJuz.surahsOnPage(page).map((surah) => surah.first.surahNumber),
+        [...new Set(group.map((verse) => verse.surahNumber))],
+        "The surah shortcuts must match every surah on Mushaf page " + page,
+      );
+      assert.equal(reverse[pages.length - i - 1], entry);
     } else {
       assert.equal(entry.key, `sure-${number}`);
       assert.equal(entry.first.ayahNumber, 1);
@@ -210,6 +216,9 @@ assert.equal(lastJuz.edgeLocation("surah", surahs[0].last), "2. sayfa · Mushaf 
 assert.equal(lastJuz.edgeLocation("page", pages[0].first), "Nebe · 1. ayet · Sure başı");
 assert.equal(lastJuz.edgeLocation("page", pages[1].first), "Nebe · 31. ayet");
 assert.equal(pages[1].last.id, "79:16");
+assert.deepEqual(lastJuz.surahsOnPage(581), []);
+assert.deepEqual(lastJuz.surahsOnPage(604).map((entry) => entry.key), ["sure-112", "sure-113", "sure-114"]);
+assert.deepEqual(lastJuz.surahsOnPage(605), []);
 assert.equal(pages[22].first.id, "112:1");
 assert.equal(pages[22].last.id, "114:6");
 assert.match(lastJuz.edgeLocation("page", pages[22].last), /Sure sonu$/);

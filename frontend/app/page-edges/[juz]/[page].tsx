@@ -15,13 +15,13 @@ import { ScreenHeader } from "@/src/components/Common";
 import { useTheme } from "@/src/context/ThemeContext";
 import type { Ayah } from "@/src/data/ayahs";
 import {
-  pageEdgeOrderLabel,
+  PAGE_EDGE_DISPLAY_PAGES,
   parsePageEdgeDisplayPage,
   parsePageEdgeJuz,
   parsePageEdgeOrder,
 } from "@/src/features/page-edges/config";
 import { LastJuzScreen } from "@/src/features/page-edges/LastJuzScreen";
-import { OrderModeSelector } from "@/src/features/page-edges/OrderModeSelector";
+import { EdgeNavigation, PageOrder } from "@/src/features/page-edges/EdgeControls";
 import { RESPONSIVE_SCREEN_CONTENT } from "@/src/theme/layout";
 import { mushafPageForJuzDisplayPage } from "@/src/utils/hifz-juz-page";
 
@@ -99,7 +99,6 @@ function StandardDetail({ params }: { params: RouteParams }) {
     );
   }
 
-  const orderLabel = pageEdgeOrderLabel(order);
   const ReadyAyahCard = loadState.status === "ready" ? loadState.edges.AyahCardComponent : null;
 
   return (
@@ -112,13 +111,7 @@ function StandardDetail({ params }: { params: RouteParams }) {
           title={juz + ". Cüz — " + displayPage + ". Sayfa"}
           onBack={() => router.back()}
         />
-        <View style={styles.orderRow}>
-          <View style={[styles.orderBadge, { backgroundColor: colors.primaryMuted, borderColor: colors.borderStrong }]}>
-            <Ionicons name="swap-vertical" size={14} color={colors.primary} />
-            <Text style={[styles.orderBadgeText, { color: colors.primary }]}>{orderLabel}</Text>
-          </View>
-        </View>
-        <OrderModeSelector value={order} onChange={setOrder} />
+        <PageOrder order={order} onChange={setOrder} />
 
         {loadState.status === "loading" ? (
           <View style={[styles.stateCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -165,45 +158,11 @@ function StandardDetail({ params }: { params: RouteParams }) {
           </View>
         ) : null}
 
-        <View style={styles.navigation}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Önceki sayfaya geç"
-            accessibilityState={{ disabled: displayPage === 1 }}
-            disabled={displayPage === 1}
-            onPress={() => setDisplayPage((value) => Math.max(1, value - 1))}
-            style={[
-              styles.navButton,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                opacity: displayPage === 1 ? 0.45 : 1,
-              },
-            ]}
-          >
-            <Ionicons name="arrow-back" size={17} color={colors.textPrimary} />
-            <Text style={[styles.navText, { color: colors.textPrimary }]}>Önceki</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Sonraki sayfaya geç"
-            accessibilityState={{ disabled: displayPage === 20 }}
-            disabled={displayPage === 20}
-            onPress={() => setDisplayPage((value) => Math.min(20, value + 1))}
-            style={[
-              styles.navButton,
-              {
-                backgroundColor: colors.primary,
-                borderColor: colors.primary,
-                opacity: displayPage === 20 ? 0.45 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.navText, { color: colors.textOnPrimary }]}>Sonraki</Text>
-            <Ionicons name="arrow-forward" size={17} color={colors.textOnPrimary} />
-          </TouchableOpacity>
-        </View>
+        <EdgeNavigation
+          position={displayPage - 1}
+          count={PAGE_EDGE_DISPLAY_PAGES.length}
+          onSelect={(position) => setDisplayPage(position + 1)}
+        />
       </ScrollView>
     </SafeAreaView>
   );
@@ -213,17 +172,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   center: { alignItems: "center", justifyContent: "center", padding: 24 },
   content: { padding: 20 },
-  orderRow: { flexDirection: "row", marginTop: -2, marginBottom: 12 },
-  orderBadge: {
-    minHeight: 30,
-    borderRadius: 999,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  orderBadgeText: { fontSize: 12, fontWeight: "700" },
   stateCard: {
     minHeight: 150,
     marginTop: 20,
@@ -238,17 +186,4 @@ const styles = StyleSheet.create({
   errorButton: { marginTop: 16, minHeight: 44, borderRadius: 12, paddingHorizontal: 16, alignItems: "center", justifyContent: "center" },
   edges: { marginTop: 22, gap: 22 },
   edgeTitle: { marginBottom: 10, fontSize: 18, fontWeight: "800" },
-  navigation: { marginTop: 22, flexDirection: "row", justifyContent: "space-between", gap: 12 },
-  navButton: {
-    minHeight: 46,
-    flex: 1,
-    borderRadius: 13,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 7,
-  },
-  navText: { fontSize: 14, fontWeight: "700" },
 });

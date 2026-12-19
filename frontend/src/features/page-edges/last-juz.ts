@@ -50,6 +50,11 @@ export const surahs: LastJuzEntry[] = surahNumbers.map((number) => {
   };
 });
 
+// Include a surah even if only its middle verses occur on this page.
+export function surahsOnPage(mushafPage: number): LastJuzEntry[] {
+  return surahs.filter(({ first, last }) => first.page <= mushafPage && last.page >= mushafPage);
+}
+
 const reversedPages = [...pages].reverse();
 export function entries(kind: LastJuzEntry["kind"], order: JuzPageOrderMode): LastJuzEntry[] {
   if (kind === "surah") return surahs;

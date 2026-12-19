@@ -108,7 +108,7 @@ export default function PageEdgesJuzSelectionScreen() {
                 {String(juz).padStart(2, "0")}
               </Text>
               <Text style={[styles.juzLabel, { color: colors.textSecondary }]}>CÜZ</Text>
-              <Text style={[styles.pageCount, { color: colors.textMuted }]}>{pageEdgeJuzCaption(juz)}</Text>
+              <Text style={[styles.pageCount, { color: colors.textMuted }]}>{pageEdgeJuzCaption(juz).replace(" · ", "\n")}</Text>
             </Pressable>
           ))}
         </View>
