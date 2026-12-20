@@ -6,7 +6,6 @@ import {
   type Ayah,
 } from "@/src/data/ayahs";
 import { pageEdgesForMushafPage } from "@/src/features/page-edges/data";
-import type { JuzPageOrderMode } from "@/src/utils/hifz-juz-page";
 
 export interface LastJuzEntry {
   key: string;
@@ -17,7 +16,7 @@ export interface LastJuzEntry {
   last: Ayah;
 }
 
-// Page numbers always count forward from Nebe. Only the traversal order changes.
+// Both numbering and navigation count forward from Nebe.
 export function juzPage(ayah: Ayah): number {
   return ayah.page - JUZ_START_PAGE[30] + 1;
 }
@@ -53,12 +52,6 @@ export const surahs: LastJuzEntry[] = surahNumbers.map((number) => {
 // Include a surah even if only its middle verses occur on this page.
 export function surahsOnPage(mushafPage: number): LastJuzEntry[] {
   return surahs.filter(({ first, last }) => first.page <= mushafPage && last.page >= mushafPage);
-}
-
-const reversedPages = [...pages].reverse();
-export function entries(kind: LastJuzEntry["kind"], order: JuzPageOrderMode): LastJuzEntry[] {
-  if (kind === "surah") return surahs;
-  return order === "hifz" ? reversedPages : pages;
 }
 
 export function edgeSummary(kind: LastJuzEntry["kind"], ayah: Ayah): string {

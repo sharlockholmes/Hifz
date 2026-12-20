@@ -6,62 +6,73 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ScreenHeader } from "@/src/components/Common";
 import { useTheme } from "@/src/context/ThemeContext";
-import { EdgeNavigation, PageOrder } from "@/src/features/page-edges/EdgeControls";
+import { LAST_JUZ_DISPLAY_PAGES, LAST_JUZ_SURAH_COUNT } from "@/src/features/page-edges/config";
+import { EdgeNavigation } from "@/src/features/page-edges/EdgeControls";
 import { PageGrid } from "@/src/features/page-edges/PageGrid";
-import { OrderModeSelector } from "@/src/features/page-edges/OrderModeSelector";
 import type { LastJuzEntry } from "@/src/features/page-edges/last-juz";
 import { useNavigationLock } from "@/src/hooks/use-navigation-lock";
 import { RESPONSIVE_SCREEN_CONTENT } from "@/src/theme/layout";
-import type { JuzPageOrderMode } from "@/src/utils/hifz-juz-page";
 
 type Catalog = typeof import("./last-juz");
-type Props = { order: JuzPageOrderMode; target?: string };
 const AyahCard = lazy(async () => ({ default: (await import("@/src/components/AyahCard")).AyahCard }));
 
-// Keep Quran data and the Arabic renderer out of the tab's startup path.
-export function LastJuzScreen({ order, target }: Props) {
+export function LastJuzScreen({ target }: { target?: string }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const [data, setData] = useState<Catalog | null>();
-  useEffect(() => {
-    let active = true;
-    void import("./last-juz")
-      .then((catalog) => { if (active) setData(catalog); })
-      .catch(() => { if (active) setData(null); });
-    return () => { active = false; };
-  }, []);
-
   const back = () => router.canGoBack() ? router.back() : router.replace("/page-edges" as never);
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
-      {data === undefined ? <ActivityIndicator style={styles.screen} color={colors.primary} />
-        : !data ? <ScreenHeader title="30. cüz yüklenemedi." onBack={back} />
-        : target === undefined ? <Index data={data} order={order} back={back} />
-        : <Detail key={target} target={target} data={data} order={order} back={back} />}
+      {target === undefined ? <Index back={back} /> : <CatalogContent target={target} back={back} />}
     </SafeAreaView>
   );
 }
 
-type ContentProps = { data: Catalog; order: JuzPageOrderMode; back: () => void };
+// Page numbers can render immediately. Only surahs and verse details need the Quran index.
+let cachedCatalog: Catalog | undefined;
 
-function useOpenEntry(order: JuzPageOrderMode) {
+function CatalogContent({ target, back }: { target?: string; back: () => void }) {
+  const { colors } = useTheme();
+  const [data, setData] = useState<Catalog | null | undefined>(cachedCatalog);
+  useEffect(() => {
+    if (data !== undefined) return;
+    let active = true;
+    void import("./last-juz")
+      .then((catalog) => {
+        cachedCatalog = catalog;
+        if (active) setData(catalog);
+      })
+      .catch(() => { if (active) setData(null); });
+    return () => { active = false; };
+  }, [data]);
+
+  if (data === undefined) return <ActivityIndicator style={styles.screen} color={colors.primary} />;
+  if (!data) return target === undefined
+    ? <Text style={[styles.hint, { color: colors.textSecondary }]}>Sureler yüklenemedi.</Text>
+    : <ScreenHeader title="30. cüz yüklenemedi." onBack={back} />;
+  return target === undefined
+    ? <SurahList data={data} items={data.surahs} />
+    : <Detail key={target} target={target} data={data} back={back} />;
+}
+
+type ContentProps = { data: Catalog; back: () => void };
+
+function useOpenEntry() {
   const router = useRouter();
   const { isNavigating, pendingKey, runNavigation } = useNavigationLock();
   function openEntry(key: string) {
     const pending = key.startsWith("sure-") ? key : "page-" + key;
     runNavigation(pending, () => router.push({
       pathname: "/page-edges/[juz]/[page]",
-      params: { juz: "30", page: key, order },
+      params: { juz: "30", page: key },
     } as never));
   }
   return { isNavigating, pendingKey, openEntry };
 }
 
-function Index({ data, order: initialOrder, back }: ContentProps) {
+function Index({ back }: { back: () => void }) {
   const { colors } = useTheme();
   const [kind, setKind] = useState<LastJuzEntry["kind"]>("page");
-  const [order, setOrder] = useState(initialOrder);
-  const { isNavigating, pendingKey, openEntry } = useOpenEntry(order);
+  const { isNavigating, pendingKey, openEntry } = useOpenEntry();
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, RESPONSIVE_SCREEN_CONTENT]}>
       <ScreenHeader title="30. Cüz" subtitle="Medine Mushafı · 582–604" onBack={back} />
@@ -75,43 +86,35 @@ function Index({ data, order: initialOrder, back }: ContentProps) {
             style={[styles.tab, { borderBottomColor: kind === key ? colors.primary : "transparent" }]}
           >
             <Text style={[styles.tabText, { color: kind === key ? colors.primary : colors.textSecondary }]}>
-              {key === "page" ? `Sayfalar (${data.pages.length})` : `Sureler (${data.surahs.length})`}
+              {key === "page" ? `Sayfalar (${LAST_JUZ_DISPLAY_PAGES.length})` : `Sureler (${LAST_JUZ_SURAH_COUNT})`}
             </Text>
           </Pressable>
         ))}
       </View>
       {kind === "page" ? (
-        <>
-          <OrderModeSelector value={order} onChange={setOrder} />
-          {order === "hifz" && (
-            <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              Sayfalar sondan başa sıralanır. 1. sayfa Nebe ile başlar.
-            </Text>
-          )}
-          <PageGrid
-            juz={30}
-            pages={data.entries("page", order).map((page) => Number(page.key))}
-            order={order}
-            pendingKey={pendingKey}
-            isNavigating={isNavigating}
-            onSelect={(page) => openEntry(String(page))}
-          />
-        </>
+        <PageGrid
+          juz={30}
+          pages={LAST_JUZ_DISPLAY_PAGES}
+          order="normal"
+          pendingKey={pendingKey}
+          isNavigating={isNavigating}
+          onSelect={(page) => openEntry(String(page))}
+        />
       ) : (
         <>
           <Text style={[styles.hint, { color: colors.textSecondary }]}>
             Sayfa numaraları cüzün başından itibaren verilir.
           </Text>
-          <SurahList data={data} items={data.surahs} order={order} />
+          <CatalogContent back={back} />
         </>
       )}
     </ScrollView>
   );
 }
 
-function SurahList({ data, items, order }: Omit<ContentProps, "back"> & { items: LastJuzEntry[] }) {
+function SurahList({ data, items }: { data: Catalog; items: LastJuzEntry[] }) {
   const { colors } = useTheme();
-  const { isNavigating, pendingKey, openEntry } = useOpenEntry(order);
+  const { isNavigating, pendingKey, openEntry } = useOpenEntry();
   return (
     <View style={styles.surahs}>
       <View style={styles.columns}>
@@ -157,20 +160,17 @@ function SurahList({ data, items, order }: Omit<ContentProps, "back"> & { items:
   );
 }
 
-function Detail({ data, target, order: initialOrder, back }: ContentProps & { target: string }) {
+function Detail({ data, target, back }: ContentProps & { target: string }) {
   const { colors, settings } = useTheme();
   const scroll = useRef<ScrollView>(null);
   const kind = target.startsWith("sure-") ? "surah" : "page";
-  const [order, setOrder] = useState(initialOrder);
-  // A change of direction must keep the displayed Mushaf page in view.
   const [selected, setSelected] = useState(target);
-  const items = data.entries(kind, order);
+  const items = kind === "page" ? data.pages : data.surahs;
   const position = items.findIndex((item) => item.key === selected);
   const entry = items[position];
   if (!entry) return <ScreenHeader title="Kayıt bulunamadı." onBack={back} />;
   const isPage = kind === "page";
   const unit = isPage ? "Sayfa" : "Sure";
-  const info = isPage && order === "hifz" ? ` · Hafızlıkta ${position + 1}. sıra` : "";
   const related = isPage ? data.surahsOnPage(entry.first.page) : [];
   return (
     <ScrollView
@@ -180,10 +180,9 @@ function Detail({ data, target, order: initialOrder, back }: ContentProps & { ta
     >
       <ScreenHeader
         title={"30. Cüz — " + (isPage ? entry.key + ". Sayfa" : entry.title)}
-        subtitle={entry.subtitle + info}
+        subtitle={entry.subtitle}
         onBack={back}
       />
-      {isPage && <PageOrder order={order} onChange={setOrder} />}
       <Suspense fallback={<ActivityIndicator color={colors.primary} />}>
         {[entry.first, entry.last].map((ayah, index) => {
           const title = unit + (index === 0 ? " Başı" : " Sonu");
@@ -220,7 +219,7 @@ function Detail({ data, target, order: initialOrder, back }: ContentProps & { ta
       {related.length > 1 && (
         <View style={styles.edge}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Bu sayfadaki sureler</Text>
-          <SurahList data={data} items={related} order={order} />
+          <SurahList data={data} items={related} />
         </View>
       )}
     </ScrollView>

@@ -1,6 +1,6 @@
 
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -30,7 +30,7 @@ const GAP = 10;
 const HORIZONTAL_PADDING = 20;
 
 export default function PageEdgesJuzSelectionScreen() {
-  const { colors, mode } = useTheme();
+  const { colors } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ order?: string }>();
   const insets = useSafeAreaInsets();
@@ -44,6 +44,13 @@ export default function PageEdgesJuzSelectionScreen() {
       params: { juz: "1", order },
     } as never);
   }, [order, router]);
+
+  const openJuz = useCallback((juz: number) => {
+    runNavigation(`juz-${juz}`, () => router.push({
+      pathname: "/page-edges/[juz]",
+      params: juz === 30 ? { juz: "30" } : { juz: String(juz), order },
+    } as never));
+  }, [order, router, runNavigation]);
 
   const usableWidth = Math.min(
     width - insets.left - insets.right,
@@ -60,7 +67,7 @@ export default function PageEdgesJuzSelectionScreen() {
       >
         <ScreenHeader title="Sayfa Başları / Sonları" />
         <Text style={[styles.description, { color: colors.textSecondary }]}>
-          Sayfaların ilk ve son ayetlerini çalış. 30. cüzde sureleri de seçebilirsin.
+          Sayfaların ilk ve son ayetlerini çalış. 30. cüz her zaman normal sırada açılır.
         </Text>
 
         <OrderModeSelector value={order} onChange={setOrder} />
@@ -71,51 +78,65 @@ export default function PageEdgesJuzSelectionScreen() {
             <Text style={[styles.rangeBadgeText, { color: colors.warning }]}>1–30</Text>
           </View>
         </View>
-        <View style={styles.grid}>
+        <View style={styles.grid} pointerEvents={isNavigating ? "none" : "auto"}>
           {PAGE_EDGE_JUZS.map((juz) => (
-            <Pressable
+            <JuzCard
               key={juz}
-              accessibilityRole="button"
-              accessibilityLabel={juz + ". Cüzü aç, " + pageEdgeJuzCaption(juz)}
-              accessibilityState={{
-                busy: pendingKey === `juz-${juz}`,
-                disabled: isNavigating,
-              }}
-              disabled={isNavigating}
-              onPress={() => runNavigation(`juz-${juz}`, () => router.push({
-                pathname: "/page-edges/[juz]",
-                params: { juz: String(juz), order },
-              } as never))}
-              style={({ pressed }) => [
-                styles.juzCard,
-                {
-                  width: itemWidth,
-                  backgroundColor: pressed ? colors.surfaceElevated : colors.card,
-                  borderColor: pressed ? colors.primary : colors.border,
-                  shadowColor: mode === "dark" ? "#000" : colors.shadow,
-                  shadowOpacity: pressed ? 0.16 : 0.09,
-                  elevation: pressed ? 4 : 2,
-                  transform: [{ scale: pressed ? 0.98 : 1 }],
-                  opacity: isNavigating && pendingKey !== "juz-" + juz ? 0.62 : 1,
-                },
-              ]}
-            >
-              <View
-                pointerEvents="none"
-                style={[styles.cornerDetail, { borderColor: colors.warning }]}
-              />
-              <Text style={[styles.juzNumber, { color: colors.primary }]}>
-                {String(juz).padStart(2, "0")}
-              </Text>
-              <Text style={[styles.juzLabel, { color: colors.textSecondary }]}>CÜZ</Text>
-              <Text style={[styles.pageCount, { color: colors.textMuted }]}>{pageEdgeJuzCaption(juz).replace(" · ", "\n")}</Text>
-            </Pressable>
+              juz={juz}
+              width={itemWidth}
+              busy={pendingKey === `juz-${juz}`}
+              onSelect={openJuz}
+            />
           ))}
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
+
+interface JuzCardProps {
+  juz: number;
+  width: number;
+  busy: boolean;
+  onSelect: (juz: number) => void;
+}
+
+// Keep the other 29 cards unchanged when navigation starts or focus returns.
+const JuzCard = memo(function JuzCard({ juz, width, busy, onSelect }: JuzCardProps) {
+  const { colors, mode } = useTheme();
+  const caption = pageEdgeJuzCaption(juz);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={juz + ". Cüzü aç, " + caption}
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
+      onPress={() => onSelect(juz)}
+      style={({ pressed }) => [
+        styles.juzCard,
+        {
+          width,
+          backgroundColor: pressed ? colors.surfaceElevated : colors.card,
+          borderColor: pressed ? colors.primary : colors.border,
+          shadowColor: mode === "dark" ? "#000" : colors.shadow,
+          shadowOpacity: pressed ? 0.16 : 0.09,
+          elevation: pressed ? 4 : 2,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
+        },
+      ]}
+    >
+      <View
+        pointerEvents="none"
+        style={[styles.cornerDetail, { borderColor: colors.warning }]}
+      />
+      <Text style={[styles.juzNumber, { color: colors.primary }]}>
+        {String(juz).padStart(2, "0")}
+      </Text>
+      <Text style={[styles.juzLabel, { color: colors.textSecondary }]}>CÜZ</Text>
+      <Text style={[styles.pageCount, { color: colors.textMuted }]}>{caption.replace(" · ", "\n")}</Text>
+    </Pressable>
+  );
+});
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
@@ -145,9 +166,11 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     alignItems: "center",
-    justifyContent: "center",
+    // Keep the numbers aligned when a caption needs a second line.
+    justifyContent: "flex-start",
     paddingHorizontal: 8,
-    paddingVertical: 12,
+    paddingTop: 21.5,
+    paddingBottom: 12,
     overflow: "visible",
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },

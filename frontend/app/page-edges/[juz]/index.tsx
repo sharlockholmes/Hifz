@@ -29,7 +29,7 @@ type RouteParams = { juz?: string; order?: string };
 export default function PageEdgesPageSelectionScreen() {
   const params = useLocalSearchParams<RouteParams>();
   if (parsePageEdgeJuz(params.juz) === 30) {
-    return <LastJuzScreen order={parsePageEdgeOrder(params.order)} />;
+    return <LastJuzScreen />;
   }
   return <StandardPageSelection params={params} />;
 }

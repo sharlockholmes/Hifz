@@ -159,7 +159,13 @@ console.log("First/last page membership checks:", edgeChecks);
 console.log("Previous/next direction checks:", navigationChecks);
 
 // The final juz is an independent browsing feature. Quiz rules above do not change.
-const { PAGE_EDGE_JUZS, parsePageEdgeJuz, pageEdgeJuzCaption } = require("../src/features/page-edges/config.ts");
+const {
+  LAST_JUZ_DISPLAY_PAGES,
+  LAST_JUZ_SURAH_COUNT,
+  PAGE_EDGE_JUZS,
+  parsePageEdgeJuz,
+  pageEdgeJuzCaption,
+} = require("../src/features/page-edges/config.ts");
 const lastJuz = require("../src/features/page-edges/last-juz.ts");
 const { AYAHS_BY_JUZ, SURAHS } = require("../src/data/ayahs.ts");
 assert.deepEqual(PAGE_EDGE_JUZS, Array.from({ length: 30 }, (_, i) => i + 1));
@@ -171,13 +177,13 @@ assert.equal(pageEdgeJuzCaption(30), "23 sayfa · 37 sure");
 
 const reference = AYAHS_BY_JUZ.get(30);
 assert.equal(reference.length, 564);
-const pages = lastJuz.entries("page", "normal");
-const reverse = lastJuz.entries("page", "hifz");
-const surahs = lastJuz.entries("surah", "normal");
+const { pages, surahs } = lastJuz;
 assert.equal(pages.length, 23);
 assert.equal(surahs.length, 37);
-assert.deepEqual(reverse, [...pages].reverse());
-assert.equal(lastJuz.entries("surah", "hifz"), surahs);
+assert.deepEqual(LAST_JUZ_DISPLAY_PAGES, pages.map((entry) => Number(entry.key)));
+assert.equal(LAST_JUZ_SURAH_COUNT, surahs.length);
+assert.deepEqual(pages.map((entry) => entry.first.page), Array.from({ length: 23 }, (_, i) => 582 + i));
+assert.deepEqual(surahs.map((entry) => entry.first.surahNumber), Array.from({ length: 37 }, (_, i) => 78 + i));
 assert.equal(new Set([...pages, ...surahs].map((item) => item.key)).size, 60);
 
 for (const [kind, items] of [["page", pages], ["surah", surahs]]) {
@@ -198,7 +204,6 @@ for (const [kind, items] of [["page", pages], ["surah", surahs]]) {
         [...new Set(group.map((verse) => verse.surahNumber))],
         "The surah shortcuts must match every surah on Mushaf page " + page,
       );
-      assert.equal(reverse[pages.length - i - 1], entry);
     } else {
       assert.equal(entry.key, `sure-${number}`);
       assert.equal(entry.first.ayahNumber, 1);
@@ -222,4 +227,4 @@ assert.deepEqual(lastJuz.surahsOnPage(605), []);
 assert.equal(pages[22].first.id, "112:1");
 assert.equal(pages[22].last.id, "114:6");
 assert.match(lastJuz.edgeLocation("page", pages[22].last), /Sure sonu$/);
-console.log("30th juz: all 564 verses, 23 page and 37 surah pairs, normal/reversed page order passed.");
+console.log("30th juz: all 564 verses, 23 pages and 37 surahs in Mushaf order passed.");
